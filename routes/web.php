@@ -25,6 +25,7 @@ use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\WeeklyTimesheetController;
 use App\Http\Controllers\Public\PublicDraftingRequestFormController;
 use App\Http\Controllers\Settings\ActivityLogController;
+use App\Http\Controllers\Settings\KillSwitchController;
 use App\Http\Controllers\Settings\UserManualController;
 use App\Http\Controllers\Settings\BuildingClassController;
 use App\Http\Controllers\Settings\BuildingTypeController;
@@ -576,6 +577,15 @@ Route::middleware(['auth', 'permission.route'])->group(function () {
             Route::post('/{crmCategory}/restore', [CrmCategoryController::class, 'restore'])
                 ->name('restore');
         });
+});
+
+Route::middleware(['auth', 'super-admin'])->group(function () {
+    Route::get('/settings/kill-switch', [KillSwitchController::class, 'index'])
+        ->name('settings.kill-switch.index');
+    Route::post('/settings/kill-switch/enable', [KillSwitchController::class, 'enable'])
+        ->name('settings.kill-switch.enable');
+    Route::post('/settings/kill-switch/disable', [KillSwitchController::class, 'disable'])
+        ->name('settings.kill-switch.disable');
 });
 
 Route::middleware(['auth', 'permission.route'])->group(function () {

@@ -144,6 +144,23 @@ class User extends Authenticatable
         return $this->role?->slug === 'admin';
     }
 
+    /**
+     * Super Admin = Administrator whose email is listed in SUPER_ADMIN_EMAILS.
+     */
+    public function isSuperAdmin(): bool
+    {
+        if (! $this->isAdmin()) {
+            return false;
+        }
+
+        $email = strtolower(trim((string) $this->email));
+        if ($email === '') {
+            return false;
+        }
+
+        return in_array($email, config('bluinq.super_admin_emails', []), true);
+    }
+
     public function isProjectManager(): bool
     {
         return $this->role?->slug === 'project-manager';

@@ -1,6 +1,7 @@
 import AppLogo from '@/Components/AppLogo';
 import Dropdown from '@/Components/Dropdown';
 import GlobalSearch from '@/Components/GlobalSearch';
+import KillSwitchLockGuard from '@/Components/KillSwitchLockGuard';
 import ThemeToggle from '@/Components/ThemeToggle';
 import UserAvatar from '@/Components/UserAvatar';
 import {
@@ -22,6 +23,7 @@ import {
     MegaphoneIcon,
     DocumentTextIcon,
     PaintBrushIcon,
+    PowerIcon,
     Squares2X2Icon,
     ShieldCheckIcon,
     SparklesIcon,
@@ -102,6 +104,8 @@ function NavItem({
             href={href}
             onClick={onNavigate}
             title={collapsed ? title : undefined}
+            aria-current={active ? 'page' : undefined}
+            data-sidebar-active={active ? 'true' : undefined}
             className={
                 'group flex items-center rounded-lg text-sm font-medium transition ' +
                 (collapsed
@@ -124,6 +128,8 @@ function SidebarSubLink({ href, active, children, onNavigate }) {
         <Link
             href={href}
             onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            data-sidebar-active={active ? 'true' : undefined}
             className={
                 'block rounded-lg py-2 pe-3 ps-10 text-sm font-medium transition ' +
                 (active
@@ -137,13 +143,17 @@ function SidebarSubLink({ href, active, children, onNavigate }) {
 }
 
 export default function AuthenticatedLayout({ header, children }) {
+    const page = usePage();
     const {
         auth,
         logo_url: logoUrl,
         pendingLeaveCount = 0,
         pendingDraftingRequestCount = 0,
         pendingPasswordChangeCount = 0,
-    } = usePage().props;
+        kill_switch_active: killSwitchActive = false,
+        kill_switch_locked: killSwitchLocked = false,
+    } = page.props;
+    const pageUrl = page.url;
     const user = auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
@@ -171,6 +181,8 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const permissions = user?.permissions ?? [];
     const can = (slug) => permissions.includes(slug);
+    const isAdministrator = user?.role === 'admin';
+    const isSuperAdmin = Boolean(user?.is_super_admin);
     const canBuildingType = can('settings.building-type.view');
     const canStoreyLevel = can('settings.storey-level.view');
     const canSdaType = can('settings.sda-type.view');
@@ -263,6 +275,7 @@ export default function AuthenticatedLayout({ header, children }) {
     );
     const isPermissions = route().current('settings.permissions.edit');
     const isActivityLogs = route().current('settings.activity-logs.index');
+    const isKillSwitch = route().current('settings.kill-switch.index');
     const isUserManual = route().current('settings.user-manual');
     const isProfile = route().current('profile.edit');
     const isRolesIndex = route().current('settings.roles.index');
@@ -294,6 +307,7 @@ export default function AuthenticatedLayout({ header, children }) {
         canActivityLogs ||
         canUserManual ||
         canRoles ||
+        isSuperAdmin ||
         canManageLeave ||
         canViewLeaveCredits ||
         canViewAttendanceHistory ||
@@ -302,6 +316,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const [archiMenuOpen, setArchiMenuOpen] = useState(isArchiMenuSection);
     const [designMenuOpen, setDesignMenuOpen] = useState(isDesignMenuSection);
+    const sidebarNavRef = useRef(null);
 
     useEffect(() => {
         if (isArchiMenuSection) {
@@ -314,6 +329,35 @@ export default function AuthenticatedLayout({ header, children }) {
             setDesignMenuOpen(true);
         }
     }, [isDesignMenuSection]);
+
+    useEffect(() => {
+        const nav = sidebarNavRef.current;
+        if (!nav) {
+            return undefined;
+        }
+
+        const frame = window.requestAnimationFrame(() => {
+            const activeItem = nav.querySelector('[data-sidebar-active="true"]');
+            if (!activeItem) {
+                return;
+            }
+
+            activeItem.scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
+                behavior: 'auto',
+            });
+        });
+
+        return () => window.cancelAnimationFrame(frame);
+    }, [
+        pageUrl,
+        archiMenuOpen,
+        designMenuOpen,
+        isMinimized,
+        isHidden,
+        sidebarOpen,
+    ]);
 
     return (
         <div className="min-h-screen overflow-x-hidden bg-slate-100 dark:bg-[#0a0c14]">
@@ -332,7 +376,8 @@ export default function AuthenticatedLayout({ header, children }) {
             {/* Sidebar */}
             <aside
                 className={
-                    'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white shadow-lg transition-[width,transform] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 ' +
+                    'fixed inset-y-0 left-0 flex flex-col border-r border-slate-200 bg-white shadow-lg transition-[width,transform] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 ' +
+                    (killSwitchLocked ? 'z-[80] ' : 'z-50 ') +
                     (isMinimized ? 'w-64 lg:w-16' : 'w-64') +
                     ' ' +
                     (sidebarOpen ? 'translate-x-0' : '-translate-x-full') +
@@ -425,11 +470,41 @@ export default function AuthenticatedLayout({ header, children }) {
                 </div>
 
                 <nav
+                    ref={sidebarNavRef}
                     className={
                         'flex-1 space-y-1 overflow-y-auto ' +
                         (isMinimized ? 'p-3 lg:p-2' : 'p-3')
                     }
                 >
+                    {isSuperAdmin && (
+                        <NavItem
+                            href={route('settings.kill-switch.index')}
+                            active={isKillSwitch}
+                            onNavigate={closeSidebar}
+                            collapsed={isMinimized}
+                            label="Kill switch"
+                            icon={
+                                <PowerIcon
+                                    className={
+                                        'h-5 w-5 shrink-0 ' +
+                                        (killSwitchActive
+                                            ? 'text-rose-500'
+                                            : 'text-slate-400 group-hover:text-slate-500')
+                                    }
+                                    aria-hidden
+                                />
+                            }
+                        >
+                            <span className="flex flex-1 items-center justify-between gap-2">
+                                Kill switch
+                                {killSwitchActive && (
+                                    <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
+                                        On
+                                    </span>
+                                )}
+                            </span>
+                        </NavItem>
+                    )}
                     {can('dashboard.view') && (
                         <NavItem
                             href={route('dashboard')}
@@ -884,7 +959,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                 canPermissionsPage ||
                                 canActivityLogs ||
                                 canUserManual ||
-                                canRoles) && (
+                                canRoles ||
+                                isSuperAdmin) && (
                                 <>
                                     <p
                                         className={
@@ -996,6 +1072,37 @@ export default function AuthenticatedLayout({ header, children }) {
                                             }
                                         >
                                             Activity logs
+                                        </NavItem>
+                                    )}
+                                    {isSuperAdmin && (
+                                        <NavItem
+                                            href={route(
+                                                'settings.kill-switch.index',
+                                            )}
+                                            active={isKillSwitch}
+                                            onNavigate={closeSidebar}
+                                            collapsed={isMinimized}
+                                            label="Kill switch"
+                                            icon={
+                                                <PowerIcon
+                                                    className={
+                                                        'h-5 w-5 shrink-0 ' +
+                                                        (killSwitchActive
+                                                            ? 'text-rose-500'
+                                                            : 'text-slate-400 group-hover:text-slate-500')
+                                                    }
+                                                    aria-hidden
+                                                />
+                                            }
+                                        >
+                                            <span className="flex flex-1 items-center justify-between gap-2">
+                                                Kill switch
+                                                {killSwitchActive && (
+                                                    <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
+                                                        On
+                                                    </span>
+                                                )}
+                                            </span>
                                         </NavItem>
                                     )}
                                     {canUserManual && (
@@ -1116,7 +1223,7 @@ export default function AuthenticatedLayout({ header, children }) {
             {/* Main: navbar + content */}
             <div
                 className={
-                    'flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ' +
+                    'relative flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ' +
                     (isHidden
                         ? 'lg:pl-0'
                         : isMinimized
@@ -1124,7 +1231,25 @@ export default function AuthenticatedLayout({ header, children }) {
                           : 'lg:pl-64')
                 }
             >
-                <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6">
+                {killSwitchLocked && (
+                    <button
+                        type="button"
+                        className="fixed left-3 top-3 z-[70] rounded-lg bg-white p-2 text-slate-700 shadow-lg ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 lg:hidden"
+                        onClick={() => setSidebarOpen(true)}
+                        aria-label="Open sidebar"
+                    >
+                        <Bars3Icon className="h-6 w-6" aria-hidden />
+                    </button>
+                )}
+
+                {killSwitchLocked && <KillSwitchLockGuard active />}
+
+                <header
+                    className={
+                        'sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6 ' +
+                        (killSwitchLocked ? 'pointer-events-none select-none' : '')
+                    }
+                >
                     <button
                         type="button"
                         className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
@@ -1194,7 +1319,24 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                 </header>
 
-                <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+                <main
+                    className={
+                        'min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8 ' +
+                        (killSwitchLocked ? 'pointer-events-none select-none' : '')
+                    }
+                >
+                    {isSuperAdmin && killSwitchActive && (
+                        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-200">
+                            Kill switch is ON. Everyone else is locked — only
+                            you can process work.{' '}
+                            <Link
+                                href={route('settings.kill-switch.index')}
+                                className="font-semibold underline underline-offset-2"
+                            >
+                                Manage kill switch
+                            </Link>
+                        </div>
+                    )}
                     {header && (
                         <div className="mb-6 border-b border-slate-200 pb-4 dark:border-slate-800">
                             {header}
@@ -1202,6 +1344,51 @@ export default function AuthenticatedLayout({ header, children }) {
                     )}
                     <div className="w-full min-w-0">{children}</div>
                 </main>
+
+                {killSwitchLocked && (
+                    <div
+                        data-kill-switch-lock
+                        className={
+                            'fixed inset-y-0 right-0 z-[60] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px] ' +
+                            (isHidden
+                                ? 'left-0'
+                                : isMinimized
+                                  ? 'left-0 lg:left-16'
+                                  : 'left-0 lg:left-64')
+                        }
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="kill-switch-lock-title"
+                        aria-describedby="kill-switch-lock-desc"
+                    >
+                        <div className="w-full max-w-lg rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-2xl dark:border-rose-500/40 dark:bg-slate-900">
+                            <p
+                                id="kill-switch-lock-title"
+                                className="text-xl font-semibold text-slate-900 dark:text-white"
+                            >
+                                Please contact admin to activate
+                            </p>
+                            <p
+                                id="kill-switch-lock-desc"
+                                className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400"
+                            >
+                                No data can be changed while the system is
+                                locked. Sidebar browsing only — every save,
+                                edit, clock-in, and other action is blocked
+                                until an administrator activates the system
+                                again.
+                            </p>
+                            <Link
+                                href={route('logout')}
+                                method="post"
+                                as="button"
+                                className="mt-6 inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            >
+                                Log out
+                            </Link>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
