@@ -881,6 +881,19 @@ class JobBoardController extends Controller
         ]);
     }
 
+    public function ranking(Request $request): Response
+    {
+        $from = $request->string('from')->toString();
+        $to = $request->string('to')->toString();
+
+        return Inertia::render('Job/Ranking', [
+            'ranking' => $this->board->pointsRankingPayload(
+                preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : null,
+                preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : null,
+            ),
+        ]);
+    }
+
     public function redirectFromLegacyList(Request $request): RedirectResponse
     {
         return redirect()->route('job.list', $request->query());

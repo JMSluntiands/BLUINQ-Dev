@@ -27,6 +27,7 @@ import {
     Squares2X2Icon,
     ShieldCheckIcon,
     SparklesIcon,
+    TrophyIcon,
     UsersIcon,
     WrenchScrewdriverIcon,
     XMarkIcon,
@@ -207,6 +208,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const canReviewDraftingRequests = can('job.drafting-request.review');
     const canJobList = can('job.list.view');
     const canStatistic = can('job.statistic.view');
+    const canRanking = can('job.ranking.view');
     const canAnnouncements = can('announcements.view');
     const canAnnouncementsManage = can('announcements.manage');
     const canTimesheet = can('timesheet.view') || can('timesheet.view-all');
@@ -240,6 +242,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const isJobList =
         route().current('job.list') || route().current('job.board');
     const isJobStatusChart = route().current('job.status-chart');
+    const isRanking = route().current('job.ranking');
     const isTimesheet = route().current('timesheet.index');
     const isLeaveApprovals = route().current('leave.approvals');
     const isPublicHolidays = route().current('public-holidays.index');
@@ -476,6 +479,93 @@ export default function AuthenticatedLayout({ header, children }) {
                         (isMinimized ? 'p-3 lg:p-2' : 'p-3')
                     }
                 >
+                    <div
+                        className={
+                            'mb-3 border-b border-slate-200 pb-4 dark:border-slate-800 ' +
+                            (isMinimized ? 'lg:pb-3' : '')
+                        }
+                    >
+                        {can('profile.view') ? (
+                            <Link
+                                href={route('profile.edit')}
+                                onClick={closeSidebar}
+                                title={user.name}
+                                className={
+                                    'flex items-center rounded-xl p-2.5 transition hover:bg-slate-50 dark:hover:bg-slate-800 ' +
+                                    (isMinimized
+                                        ? 'justify-center gap-0 lg:gap-0'
+                                        : 'gap-3.5') +
+                                    ' ' +
+                                    (isProfile
+                                        ? 'bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-950/40 dark:ring-sky-900/50'
+                                        : '')
+                                }
+                                aria-current={isProfile ? 'page' : undefined}
+                            >
+                                <UserAvatar
+                                    user={user}
+                                    className={
+                                        isMinimized
+                                            ? 'h-12 w-12 text-base lg:h-10 lg:w-10 lg:text-sm'
+                                            : 'h-12 w-12 text-base'
+                                    }
+                                    ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
+                                />
+                                <div
+                                    className={
+                                        'min-w-0 flex-1 ' +
+                                        (isMinimized ? 'lg:hidden' : '')
+                                    }
+                                >
+                                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                        {user.name}
+                                    </p>
+                                    {(user.role || user.role_display_name) && (
+                                        <p className="mt-1.5 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            {user.role_display_name ??
+                                                roleLabel(user.role)}
+                                        </p>
+                                    )}
+                                </div>
+                            </Link>
+                        ) : (
+                            <div
+                                className={
+                                    'flex items-center p-2.5 ' +
+                                    (isMinimized
+                                        ? 'justify-center gap-0'
+                                        : 'gap-3.5')
+                                }
+                                title={user.name}
+                            >
+                                <UserAvatar
+                                    user={user}
+                                    className={
+                                        isMinimized
+                                            ? 'h-12 w-12 text-base lg:h-10 lg:w-10 lg:text-sm'
+                                            : 'h-12 w-12 text-base'
+                                    }
+                                    ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
+                                />
+                                <div
+                                    className={
+                                        'min-w-0 flex-1 ' +
+                                        (isMinimized ? 'lg:hidden' : '')
+                                    }
+                                >
+                                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                        {user.name}
+                                    </p>
+                                    {(user.role || user.role_display_name) && (
+                                        <p className="mt-1.5 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            {user.role_display_name ??
+                                                roleLabel(user.role)}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                     {isSuperAdmin && (
                         <NavItem
                             href={route('settings.kill-switch.index')}
@@ -567,6 +657,22 @@ export default function AuthenticatedLayout({ header, children }) {
                             }
                         >
                             Statistic
+                        </NavItem>
+                    )}
+                    {canRanking && (
+                        <NavItem
+                            href={route('job.ranking')}
+                            active={isRanking}
+                            onNavigate={closeSidebar}
+                            collapsed={isMinimized}
+                            icon={
+                                <TrophyIcon
+                                    className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-slate-500"
+                                    aria-hidden
+                                />
+                            }
+                        >
+                            Ranking
                         </NavItem>
                     )}
                     {canTimesheet && (
@@ -1126,98 +1232,6 @@ export default function AuthenticatedLayout({ header, children }) {
                         </div>
                     )}
                 </nav>
-
-                <div
-                    className={
-                        'shrink-0 border-t border-slate-200 dark:border-slate-800 ' +
-                        (isMinimized ? 'p-2 lg:p-2' : 'p-3')
-                    }
-                >
-                    {can('profile.view') ? (
-                        <Link
-                            href={route('profile.edit')}
-                            onClick={closeSidebar}
-                            title={user.name}
-                            className={
-                                'flex rounded-lg p-2 transition hover:bg-slate-50 dark:hover:bg-slate-800 ' +
-                                (isMinimized
-                                    ? 'justify-center gap-0 lg:gap-0'
-                                    : 'gap-3') +
-                                ' ' +
-                                (isProfile
-                                    ? 'bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-950/40 dark:ring-sky-900/50'
-                                    : '')
-                            }
-                            aria-current={isProfile ? 'page' : undefined}
-                        >
-                            <UserAvatar
-                                user={user}
-                                className={
-                                    isMinimized
-                                        ? 'h-10 w-10 text-sm lg:h-8 lg:w-8 lg:text-xs'
-                                        : 'h-10 w-10 text-sm'
-                                }
-                                ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
-                            />
-                            <div
-                                className={
-                                    'min-w-0 flex-1 ' +
-                                    (isMinimized ? 'lg:hidden' : '')
-                                }
-                            >
-                                <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                                    {user.email}
-                                </p>
-                                {(user.role || user.role_display_name) && (
-                                    <p className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        {user.role_display_name ??
-                                            roleLabel(user.role)}
-                                    </p>
-                                )}
-                            </div>
-                        </Link>
-                    ) : (
-                        <div
-                            className={
-                                'flex p-2 ' +
-                                (isMinimized ? 'justify-center gap-0' : 'gap-3')
-                            }
-                            title={user.name}
-                        >
-                            <UserAvatar
-                                user={user}
-                                className={
-                                    isMinimized
-                                        ? 'h-10 w-10 text-sm lg:h-8 lg:w-8 lg:text-xs'
-                                        : 'h-10 w-10 text-sm'
-                                }
-                                ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
-                            />
-                            <div
-                                className={
-                                    'min-w-0 flex-1 ' +
-                                    (isMinimized ? 'lg:hidden' : '')
-                                }
-                            >
-                                <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                                    {user.email}
-                                </p>
-                                {(user.role || user.role_display_name) && (
-                                    <p className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        {user.role_display_name ??
-                                            roleLabel(user.role)}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
             </aside>
 
             {/* Main: navbar + content */}

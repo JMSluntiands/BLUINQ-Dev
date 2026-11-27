@@ -26,6 +26,7 @@ use App\Http\Controllers\WeeklyTimesheetController;
 use App\Http\Controllers\Public\PublicDraftingRequestFormController;
 use App\Http\Controllers\Settings\ActivityLogController;
 use App\Http\Controllers\Settings\KillSwitchController;
+use App\Http\Controllers\Settings\ScoringRuleController;
 use App\Http\Controllers\Settings\UserManualController;
 use App\Http\Controllers\Settings\BuildingClassController;
 use App\Http\Controllers\Settings\BuildingTypeController;
@@ -187,6 +188,8 @@ Route::middleware(['auth', 'permission.route'])->group(function () {
         ->name('job.list');
     Route::get('/job/status-chart', [JobBoardController::class, 'statusChart'])
         ->name('job.status-chart');
+    Route::get('/job/ranking', [JobBoardController::class, 'ranking'])
+        ->name('job.ranking');
     Route::get('/job/board', [JobBoardController::class, 'index'])
         ->name('job.board');
     Route::post('/job/board/add/{draftingRequest}', [JobBoardController::class, 'addToBoard'])
@@ -577,6 +580,11 @@ Route::middleware(['auth', 'permission.route'])->group(function () {
             Route::post('/{crmCategory}/restore', [CrmCategoryController::class, 'restore'])
                 ->name('restore');
         });
+
+    Route::get('/settings/scoring-rules', [ScoringRuleController::class, 'index'])
+        ->name('settings.scoring-rules.index');
+    Route::put('/settings/scoring-rules', [ScoringRuleController::class, 'update'])
+        ->name('settings.scoring-rules.update');
 });
 
 Route::middleware(['auth', 'super-admin'])->group(function () {

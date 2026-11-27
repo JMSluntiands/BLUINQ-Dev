@@ -1,12 +1,8 @@
-import LeaderboardWidgetSettings, {
-    useLeaderboardWidgetSettings,
-} from '@/Components/Dashboard/LeaderboardWidgetSettings';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
     ChartBarIcon,
     ChevronLeftIcon,
     ChevronRightIcon,
-    Cog6ToothIcon,
     FunnelIcon,
     TrophyIcon,
 } from '@heroicons/react/24/outline';
@@ -25,11 +21,6 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
-
-const LEADERBOARD_MEASURE_LABELS = {
-    count: 'Revisions',
-    hours: 'Drafting hours',
-};
 
 const EMPTY_JOB_STATUS_DATA = [
     { status: 'New', count: 0, color: '#94a3b8' },
@@ -251,20 +242,16 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
         () => drafterLeaderboard?.series ?? [],
         [drafterLeaderboard?.series],
     );
-    const [widgetSettings, setWidgetSettings] = useLeaderboardWidgetSettings();
-    const { measure, basis } = widgetSettings;
 
     const data = useMemo(() => {
-        const dateKey = basis === 'date_out' ? 'date_out' : 'date_in';
         const byDrafter = {};
 
         (drafterLeaderboard?.entries ?? []).forEach((entry) => {
-            if (!entry[dateKey]?.startsWith(selectedMonth)) {
+            if (!entry.date_in?.startsWith(selectedMonth)) {
                 return;
             }
             const row = (byDrafter[entry.drafter] ??= { drafter: entry.drafter });
-            const amount = measure === 'hours' ? Number(entry.hours) || 0 : 1;
-            row[entry.category] = (row[entry.category] ?? 0) + amount;
+            row[entry.category] = (row[entry.category] ?? 0) + 1;
         });
 
         return Object.values(byDrafter)
@@ -277,46 +264,30 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                 return row;
             })
             .sort((a, b) => a.drafter.localeCompare(b.drafter));
-    }, [drafterLeaderboard?.entries, selectedMonth, measure, basis]);
-
-    const drafters = useMemo(
-        () => data.map((entry) => entry.drafter),
-        [data],
-    );
+    }, [drafterLeaderboard?.entries, selectedMonth]);
 
     const activeSeries = useMemo(
         () =>
-            series.filter(
-                (item) =>
-                    !widgetSettings.hiddenSeries.includes(item.key) &&
-                    data.some((row) => (row[item.key] ?? 0) > 0),
+            series.filter((item) =>
+                data.some((row) => (row[item.key] ?? 0) > 0),
             ),
-        [series, widgetSettings.hiddenSeries, data],
+        [series, data],
     );
 
-    const chartData = useMemo(() => {
-        const filtered =
-            widgetSettings.selectedDrafters.length === 0
-                ? data
-                : data.filter((entry) =>
-                      widgetSettings.selectedDrafters.includes(entry.drafter),
-                  );
-
-        // Precompute stack totals for LabelList — Recharts v3 formatter only
-        // receives the label value (not the old value/name/props signature).
-        return filtered.map((entry) => ({
-            ...entry,
-            _stackTotal:
-                Math.round(
-                    activeSeries.reduce(
-                        (sum, item) => sum + (Number(entry[item.key]) || 0),
-                        0,
-                    ) * 100,
-                ) / 100,
-        }));
-    }, [data, widgetSettings.selectedDrafters, activeSeries]);
-
-    const isStacked = widgetSettings.chartType === 'stacked';
+    const chartData = useMemo(
+        () =>
+            data.map((entry) => ({
+                ...entry,
+                _stackTotal:
+                    Math.round(
+                        activeSeries.reduce(
+                            (sum, item) => sum + (Number(entry[item.key]) || 0),
+                            0,
+                        ) * 100,
+                    ) / 100,
+            })),
+        [data, activeSeries],
+    );
 
     const reloadLeaderboard = (nextMonth) => {
         router.get(
@@ -342,28 +313,6 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
-                        onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setWidgetSettings((current) => ({
-                                ...current,
-                                panelOpen: !current.panelOpen,
-                            }));
-                        }}
-                        className={
-                            'relative z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ' +
-                            (widgetSettings.panelOpen
-                                ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300'
-                                : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800')
-                        }
-                        aria-label="Toggle widget settings"
-                        aria-expanded={widgetSettings.panelOpen}
-                    >
-                        <Cog6ToothIcon className="h-3.5 w-3.5" aria-hidden />
-                        Settings
-                    </button>
-                    <button
-                        type="button"
                         onClick={() => reloadLeaderboard(shiftLeaderboardMonth(selectedMonth, -1))}
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-sky-600 transition hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-500/10"
                         aria-label="Previous month"
@@ -383,25 +332,13 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                 </div>
             }
         >
-            <div
-                className={
-                    widgetSettings.panelOpen
-                        ? 'flex flex-col gap-4 lg:flex-row lg:items-start'
-                        : ''
-                }
-            >
-                <div className="min-w-0 flex-1">
             <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                         {monthLabel}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {measure === 'hours'
-                            ? 'Sum of drafting hours per revision'
-                            : 'Number of revisions'}{' '}
-                        by drafter, dated by{' '}
-                        {basis === 'date_out' ? 'Date Out' : 'Date In'}
+                        Number of revisions by drafter, dated by Date In.
                     </p>
                 </div>
                 <button
@@ -426,13 +363,11 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                             data={chartData}
                             margin={{ top: 16, right: 8, left: 0, bottom: 4 }}
                         >
-                            {widgetSettings.showGrid && (
-                                <CartesianGrid
-                                    strokeDasharray="3 3"
-                                    stroke={chartColors.grid}
-                                    vertical={false}
-                                />
-                            )}
+                            <CartesianGrid
+                                strokeDasharray="3 3"
+                                stroke={chartColors.grid}
+                                vertical={false}
+                            />
                             <XAxis
                                 dataKey="drafter"
                                 tick={{
@@ -443,7 +378,7 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                                 tickLine={false}
                             />
                             <YAxis
-                                allowDecimals={measure === 'hours'}
+                                allowDecimals={false}
                                 tick={{
                                     fill: chartColors.axis,
                                     fontSize: 11,
@@ -451,7 +386,7 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                                 axisLine={false}
                                 tickLine={false}
                                 label={{
-                                    value: LEADERBOARD_MEASURE_LABELS[measure],
+                                    value: 'Revisions',
                                     angle: -90,
                                     position: 'insideLeft',
                                     fill: chartColors.axis,
@@ -470,86 +405,48 @@ function DrafterLeaderboardChart({ drafterLeaderboard, calendarMonth }) {
                                 }}
                                 offset={4}
                             />
-                            {widgetSettings.showLegend && (
-                                <Legend
-                                    wrapperStyle={{
-                                        fontSize: '11px',
-                                        paddingTop: '12px',
-                                        color: chartColors.legend,
-                                    }}
-                                />
-                            )}
-                            {activeSeries.map((series, index) => (
+                            <Legend
+                                wrapperStyle={{
+                                    fontSize: '11px',
+                                    paddingTop: '12px',
+                                    color: chartColors.legend,
+                                }}
+                            />
+                            {activeSeries.map((seriesItem, index) => (
                                 <Bar
-                                    key={series.key}
-                                    dataKey={series.key}
-                                    name={series.label}
-                                    stackId={
-                                        isStacked ? 'jobs' : undefined
-                                    }
-                                    fill={series.color}
-                                    radius={
-                                        isStacked
-                                            ? [0, 0, 0, 0]
-                                            : [4, 4, 0, 0]
-                                    }
+                                    key={seriesItem.key}
+                                    dataKey={seriesItem.key}
+                                    name={seriesItem.label}
+                                    stackId="jobs"
+                                    fill={seriesItem.color}
+                                    radius={[0, 0, 0, 0]}
                                 >
-                                    {widgetSettings.showBarLabels && (
+                                    <LabelList
+                                        dataKey={seriesItem.key}
+                                        position="center"
+                                        fill="#ffffff"
+                                        fontSize={10}
+                                        formatter={(value) =>
+                                            value > 0 ? value : ''
+                                        }
+                                    />
+                                    {index === activeSeries.length - 1 && (
                                         <LabelList
-                                            dataKey={series.key}
-                                            position={
-                                                isStacked ? 'center' : 'top'
-                                            }
-                                            fill={
-                                                isStacked
-                                                    ? '#ffffff'
-                                                    : chartColors.axis
-                                            }
-                                            fontSize={10}
+                                            dataKey="_stackTotal"
+                                            position="top"
+                                            fill={chartColors.axis}
+                                            fontSize={11}
                                             formatter={(value) =>
                                                 value > 0 ? value : ''
                                             }
                                         />
                                     )}
-                                    {widgetSettings.showBarLabels &&
-                                        isStacked &&
-                                        index === activeSeries.length - 1 && (
-                                            <LabelList
-                                                dataKey="_stackTotal"
-                                                position="top"
-                                                fill={chartColors.axis}
-                                                fontSize={11}
-                                                formatter={(value) =>
-                                                    value > 0 ? value : ''
-                                                }
-                                            />
-                                        )}
                                 </Bar>
                             ))}
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
             )}
-
-                </div>
-
-            {widgetSettings.panelOpen && (
-                <div className="w-full shrink-0 lg:w-80">
-                    <LeaderboardWidgetSettings
-                        settings={widgetSettings}
-                        onChange={setWidgetSettings}
-                        onClose={() =>
-                            setWidgetSettings((current) => ({
-                                ...current,
-                                panelOpen: false,
-                            }))
-                        }
-                        drafters={drafters}
-                        series={series}
-                    />
-                </div>
-            )}
-            </div>
         </ChartPanel>
     );
 }

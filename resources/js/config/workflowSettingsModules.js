@@ -2,6 +2,7 @@ import {
     ArrowDownTrayIcon,
     BuildingLibraryIcon,
     BuildingOffice2Icon,
+    CalculatorIcon,
     ChartBarIcon,
     CheckBadgeIcon,
     ClipboardDocumentListIcon,
@@ -159,6 +160,16 @@ export const WORKFLOW_SETTINGS_MODULES = [
             create: 'settings.crm.categories.create',
             archive: 'settings.crm.categories.archive',
             edit: 'settings.crm.categories.edit',
+        },
+    },
+    {
+        key: 'scoring-rules',
+        label: 'Scoring Rules',
+        permission: 'settings.scoring-rules.view',
+        icon: CalculatorIcon,
+        routes: {
+            index: 'settings.scoring-rules.index',
+            update: 'settings.scoring-rules.update',
         },
     },
     {
