@@ -87,8 +87,8 @@ class HandleInertiaRequests extends Middleware
             'pendingDraftingRequestCount' => $user?->hasPermission('job.drafting-request.review')
                 ? app(DraftingRequestReviewService::class)->pendingCount()
                 : 0,
-            'kill_switch_active' => $user?->isSuperAdmin() ? KillSwitch::active() : false,
-            'kill_switch_locked' => $user && ! $user->isSuperAdmin() && KillSwitch::active(),
+            'kill_switch_active' => KillSwitch::active(),
+            'kill_switch_blocks_add_job' => $user && ! $user->isSuperAdmin() && KillSwitch::active(),
         ];
     }
 

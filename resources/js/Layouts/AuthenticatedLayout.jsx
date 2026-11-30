@@ -1,7 +1,9 @@
 import AppLogo from '@/Components/AppLogo';
 import Dropdown from '@/Components/Dropdown';
 import GlobalSearch from '@/Components/GlobalSearch';
-import KillSwitchLockGuard from '@/Components/KillSwitchLockGuard';
+import KillSwitchBlockedModal, {
+    KILL_SWITCH_BLOCKED_EVENT,
+} from '@/Components/KillSwitchBlockedModal';
 import ThemeToggle from '@/Components/ThemeToggle';
 import UserAvatar from '@/Components/UserAvatar';
 import {
@@ -152,15 +154,33 @@ export default function AuthenticatedLayout({ header, children }) {
         pendingDraftingRequestCount = 0,
         pendingPasswordChangeCount = 0,
         kill_switch_active: killSwitchActive = false,
-        kill_switch_locked: killSwitchLocked = false,
+        kill_switch_blocks_add_job: killSwitchBlocksAddJob = false,
     } = page.props;
     const pageUrl = page.url;
     const user = auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
+    const [showKillSwitchModal, setShowKillSwitchModal] = useState(false);
     const lastVisibleMode = useRef(
         sidebarMode === 'hidden' ? 'expanded' : sidebarMode,
     );
+
+    useEffect(() => {
+        if (!killSwitchBlocksAddJob) {
+            setShowKillSwitchModal(false);
+        }
+    }, [killSwitchBlocksAddJob]);
+
+    useEffect(() => {
+        const openModal = () => {
+            if (killSwitchBlocksAddJob) {
+                setShowKillSwitchModal(true);
+            }
+        };
+        window.addEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
+        return () =>
+            window.removeEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
+    }, [killSwitchBlocksAddJob]);
 
     const closeSidebar = () => setSidebarOpen(false);
     const isMinimized = sidebarMode === 'minimized';
@@ -379,8 +399,7 @@ export default function AuthenticatedLayout({ header, children }) {
             {/* Sidebar */}
             <aside
                 className={
-                    'fixed inset-y-0 left-0 flex flex-col border-r border-slate-200 bg-white shadow-lg transition-[width,transform] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 ' +
-                    (killSwitchLocked ? 'z-[80] ' : 'z-50 ') +
+                    'fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white shadow-lg transition-[width,transform] duration-200 ease-out dark:border-slate-800 dark:bg-slate-900 ' +
                     (isMinimized ? 'w-64 lg:w-16' : 'w-64') +
                     ' ' +
                     (sidebarOpen ? 'translate-x-0' : '-translate-x-full') +
@@ -1245,24 +1264,8 @@ export default function AuthenticatedLayout({ header, children }) {
                           : 'lg:pl-64')
                 }
             >
-                {killSwitchLocked && (
-                    <button
-                        type="button"
-                        className="fixed left-3 top-3 z-[70] rounded-lg bg-white p-2 text-slate-700 shadow-lg ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 lg:hidden"
-                        onClick={() => setSidebarOpen(true)}
-                        aria-label="Open sidebar"
-                    >
-                        <Bars3Icon className="h-6 w-6" aria-hidden />
-                    </button>
-                )}
-
-                {killSwitchLocked && <KillSwitchLockGuard active />}
-
                 <header
-                    className={
-                        'sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6 ' +
-                        (killSwitchLocked ? 'pointer-events-none select-none' : '')
-                    }
+                    className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6"
                 >
                     <button
                         type="button"
@@ -1333,16 +1336,11 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                 </header>
 
-                <main
-                    className={
-                        'min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8 ' +
-                        (killSwitchLocked ? 'pointer-events-none select-none' : '')
-                    }
-                >
+                <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
                     {isSuperAdmin && killSwitchActive && (
                         <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-200">
-                            Kill switch is ON. Everyone else is locked — only
-                            you can process work.{' '}
+                            Kill switch is ON. Masterlist encode and Add item on
+                            APM/DPM are blocked for everyone else.{' '}
                             <Link
                                 href={route('settings.kill-switch.index')}
                                 className="font-semibold underline underline-offset-2"
@@ -1359,49 +1357,11 @@ export default function AuthenticatedLayout({ header, children }) {
                     <div className="w-full min-w-0">{children}</div>
                 </main>
 
-                {killSwitchLocked && (
-                    <div
-                        data-kill-switch-lock
-                        className={
-                            'fixed inset-y-0 right-0 z-[60] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px] ' +
-                            (isHidden
-                                ? 'left-0'
-                                : isMinimized
-                                  ? 'left-0 lg:left-16'
-                                  : 'left-0 lg:left-64')
-                        }
-                        role="alertdialog"
-                        aria-modal="true"
-                        aria-labelledby="kill-switch-lock-title"
-                        aria-describedby="kill-switch-lock-desc"
-                    >
-                        <div className="w-full max-w-lg rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-2xl dark:border-rose-500/40 dark:bg-slate-900">
-                            <p
-                                id="kill-switch-lock-title"
-                                className="text-xl font-semibold text-slate-900 dark:text-white"
-                            >
-                                Please contact admin to activate
-                            </p>
-                            <p
-                                id="kill-switch-lock-desc"
-                                className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400"
-                            >
-                                No data can be changed while the system is
-                                locked. Sidebar browsing only — every save,
-                                edit, clock-in, and other action is blocked
-                                until an administrator activates the system
-                                again.
-                            </p>
-                            <Link
-                                href={route('logout')}
-                                method="post"
-                                as="button"
-                                className="mt-6 inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                            >
-                                Log out
-                            </Link>
-                        </div>
-                    </div>
+                {!isSuperAdmin && (
+                    <KillSwitchBlockedModal
+                        show={showKillSwitchModal && killSwitchBlocksAddJob}
+                        onClose={() => setShowKillSwitchModal(false)}
+                    />
                 )}
             </div>
         </div>

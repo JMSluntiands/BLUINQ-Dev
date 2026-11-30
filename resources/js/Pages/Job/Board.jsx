@@ -2,6 +2,7 @@ import JobBoardGrid from '@/Components/JobBoard/JobBoardGrid';
 import JobBoardPendingRequests from '@/Components/JobBoard/JobBoardPendingRequests';
 import DraftingRevisionAddModal from '@/Components/Drafting/DraftingRevisionAddModal';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
+import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
 import Pagination from '@/Components/Pagination';
 import TableSearchToolbar from '@/Components/TableSearchToolbar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -34,6 +35,7 @@ export default function JobBoard({
 }) {
     const page = usePage();
     const revisionCode = page.props.flash?.revision_code ?? null;
+    const blocksAddJob = Boolean(page.props.kill_switch_blocks_add_job);
     const canOpenAddFromMasterlist =
         showAddFromMasterlist && canForwardFromMasterlist;
 
@@ -233,8 +235,22 @@ export default function JobBoard({
                     {canOpenAddFromMasterlist && (
                         <button
                             type="button"
-                            onClick={() => setShowAddModal(true)}
-                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0073ea] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0060c4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0073ea] focus-visible:ring-offset-1 dark:hover:bg-[#1478e0]"
+                            title={
+                                blocksAddJob
+                                    ? 'Please contact admin to activate.'
+                                    : undefined
+                            }
+                            onClick={() => {
+                                if (blocksAddJob) {
+                                    openKillSwitchBlockedModal();
+                                    return;
+                                }
+                                setShowAddModal(true);
+                            }}
+                            className={
+                                'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0073ea] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0060c4] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0073ea] focus-visible:ring-offset-1 dark:hover:bg-[#1478e0]' +
+                                (blocksAddJob ? ' opacity-60' : '')
+                            }
                         >
                             Add item
                         </button>

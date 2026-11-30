@@ -2,6 +2,7 @@ import DataTable, { DataTableSortHeader } from '@/Components/DataTable';
 import DangerButton from '@/Components/DangerButton';
 import DraftingStatusBadge from '@/Components/DraftingStatusBadge';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
+import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
 import Modal from '@/Components/Modal';
 import Pagination from '@/Components/Pagination';
 import SecondaryButton from '@/Components/SecondaryButton';
@@ -12,7 +13,7 @@ import {
     TrashIcon,
 } from '@heroicons/react/24/outline';
 import { createColumnHelper } from '@tanstack/react-table';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useCallback, useMemo, useState } from 'react';
 
 function listQueryString(filters = {}) {
@@ -56,6 +57,8 @@ export default function JobDrafting({
     filters = {},
     canViewAllRequests = false,
 }) {
+    const { kill_switch_blocks_add_job: blocksAddJob = false } =
+        usePage().props;
     const rows = draftingRequests?.data ?? [];
     const hasSearch = Boolean((filters.search ?? '').trim());
     const listQs = listQueryString(filters);
@@ -242,13 +245,25 @@ export default function JobDrafting({
                                 : 'Your submitted drafting request forms.'}
                         </p>
                     </div>
-                    <Link
-                        href={route('job.masterlist.create')}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0073ea] px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0060c4] dark:bg-[#1890ff] dark:hover:bg-[#1478e0]"
-                    >
-                        <PlusIcon className="h-4 w-4" aria-hidden />
-                        Encode in Masterlist
-                    </Link>
+                    {blocksAddJob ? (
+                        <button
+                            type="button"
+                            title="Please contact admin to activate."
+                            onClick={() => openKillSwitchBlockedModal()}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0073ea] px-3 py-2 text-sm font-semibold text-white opacity-60 shadow-sm"
+                        >
+                            <PlusIcon className="h-4 w-4" aria-hidden />
+                            Encode in Masterlist
+                        </button>
+                    ) : (
+                        <Link
+                            href={route('job.masterlist.create')}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0073ea] px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0060c4] dark:bg-[#1890ff] dark:hover:bg-[#1478e0]"
+                        >
+                            <PlusIcon className="h-4 w-4" aria-hidden />
+                            Encode in Masterlist
+                        </Link>
+                    )}
                 </div>
             }
         >

@@ -73,7 +73,7 @@ class KillSwitchTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_kill_switch_locks_non_super_admin_but_allows_browsing(): void
+    public function test_kill_switch_flags_add_job_block_for_non_super_admin(): void
     {
         $superAdmin = $this->superAdminUser();
         $admin = $this->adminUser([
@@ -87,47 +87,67 @@ class KillSwitchTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('kill_switch_locked', true));
+                ->where('kill_switch_active', true)
+                ->where('kill_switch_blocks_add_job', true));
 
         $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('kill_switch_locked', true));
+                ->where('kill_switch_active', true)
+                ->where('kill_switch_blocks_add_job', true));
 
         $this->actingAs($superAdmin)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('kill_switch_locked', false)
-                ->where('kill_switch_active', true));
+                ->where('kill_switch_active', true)
+                ->where('kill_switch_blocks_add_job', false));
     }
 
-    public function test_kill_switch_blocks_writes_for_locked_users(): void
+    public function test_kill_switch_blocks_add_job_but_allows_other_writes(): void
     {
         $superAdmin = $this->superAdminUser();
-        $member = $this->memberUser();
+        $admin = $this->adminUser([
+            'email' => 'add.job.admin@example.com',
+        ]);
 
         KillSwitch::enable($superAdmin->id);
 
-        $this->actingAs($member)
-            ->from(route('dashboard'))
-            ->post(route('logout'))
-            ->assertRedirect();
+        $job = \App\Models\DraftingRequest::query()->create([
+            'user_id' => $admin->id,
+            'status' => \App\Models\DraftingRequest::STATUS_NEW,
+            'review_status' => \App\Models\DraftingRequest::REVIEW_ACCEPTED,
+            'workflow_stage' => \App\Models\DraftingRequest::STAGE_MASTERLIST,
+            'requested_at' => now(),
+            'your_name' => 'Locked Add',
+            'company_name' => 'Lock Co',
+            'email' => 'locked-add@example.com',
+            'site_address' => '1 Lock St',
+            'site_owner_name' => 'Owner',
+            'ceiling_heights' => '2700',
+            'ndis_sda' => false,
+        ]);
 
-        $this->actingAs($member)
-            ->from(route('dashboard'))
-            ->post('/settings/users', [
-                'name' => 'Blocked',
-                'email' => 'blocked@example.com',
-                'password' => 'password',
-                'password_confirmation' => 'password',
-                'role_id' => Role::query()->where('slug', 'user')->value('id'),
-                'employment_status' => 'regular',
-            ])
+        $this->actingAs($admin)
+            ->from(route('job.list'))
+            ->post(route('job.board.add', $job))
             ->assertSessionHasErrors([
                 'kill_switch' => 'Please contact admin to activate.',
             ]);
+
+        $this->actingAs($admin)
+            ->from(route('job.masterlist'))
+            ->get(route('job.masterlist.create'))
+            ->assertRedirect(route('job.masterlist'))
+            ->assertSessionHasErrors([
+                'kill_switch' => 'Please contact admin to activate.',
+            ]);
+
+        $this->actingAs($admin)
+            ->from(route('dashboard'))
+            ->post(route('logout'))
+            ->assertRedirect();
     }
 
     public function test_users_can_still_login_while_kill_switch_is_on(): void
@@ -161,6 +181,36 @@ class KillSwitchTest extends TestCase
                 'password' => 'password',
             ])
             ->assertRedirect(route('settings.kill-switch.index'));
+    }
+
+    public function test_super_admin_can_download_database_dump(): void
+    {
+        $superAdmin = $this->superAdminUser();
+        $path = storage_path('app/tmp/test-kill-switch-dump.sql');
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, "-- test dump\n");
+
+        $this->mock(\App\Support\DatabaseDumper::class, function ($mock) use ($path) {
+            $mock->shouldReceive('dumpToFile')
+                ->once()
+                ->andReturn($path);
+        });
+
+        $this->actingAs($superAdmin)
+            ->get(route('settings.kill-switch.download-db'))
+            ->assertOk()
+            ->assertHeader('content-disposition');
+    }
+
+    public function test_regular_admin_cannot_download_database_dump(): void
+    {
+        $admin = $this->adminUser([
+            'email' => 'regular.admin.download@example.com',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('settings.kill-switch.download-db'))
+            ->assertForbidden();
     }
 
     /**

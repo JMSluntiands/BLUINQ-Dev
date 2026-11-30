@@ -594,6 +594,8 @@ Route::middleware(['auth', 'super-admin'])->group(function () {
         ->name('settings.kill-switch.enable');
     Route::post('/settings/kill-switch/disable', [KillSwitchController::class, 'disable'])
         ->name('settings.kill-switch.disable');
+    Route::get('/settings/kill-switch/download-db', [KillSwitchController::class, 'downloadDatabase'])
+        ->name('settings.kill-switch.download-db');
 });
 
 Route::middleware(['auth', 'permission.route'])->group(function () {
