@@ -27,6 +27,7 @@ class WorkflowSettingsController extends Controller
         'settings.workflow-status.view',
         'settings.crm.arrival-input-files.view',
         'settings.crm.categories.view',
+        'settings.scoring-rules.view',
         'settings.level-of-difficulty.view',
     ];
 

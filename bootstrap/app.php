@@ -47,17 +47,20 @@ $app = Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\EnsureUserIsNotArchived::class,
+            \App\Http\Middleware\EnforceKillSwitch::class,
             \App\Http\Middleware\LogSuccessfulWrites::class,
             \App\Http\Middleware\PreventPageCache::class,
             \App\Http\Middleware\ProcessDailyLeaveEntitlements::class,
         ]);
 
         $middleware->api(append: [
+            \App\Http\Middleware\EnforceKillSwitch::class,
             \App\Http\Middleware\LogSuccessfulWrites::class,
         ]);
 
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureUserIsAdmin::class,
+            'super-admin' => \App\Http\Middleware\EnsureUserIsSuperAdmin::class,
             'permission.route' => \App\Http\Middleware\EnsureRoutePermission::class,
             'api.permission' => \App\Http\Middleware\EnsureApiPermission::class,
         ]);

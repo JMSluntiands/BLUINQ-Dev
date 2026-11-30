@@ -1,0 +1,358 @@
+import DateRangePicker from '@/Components/DateRangePicker';
+import UserAvatar from '@/Components/UserAvatar';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { philippineNow } from '@/utils/philippineTime';
+import { Head, router } from '@inertiajs/react';
+import { FunnelIcon, TrophyIcon } from '@heroicons/react/24/outline';
+import { useEffect, useMemo, useState } from 'react';
+
+function formatPoints(value) {
+    return Number(value || 0).toLocaleString();
+}
+
+function currentMonthRange() {
+    const now = philippineNow();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const start = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const endDay = new Date(year, month + 1, 0).getDate();
+    const end = `${year}-${String(month + 1).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+
+    return { start, end };
+}
+
+function podiumTone(rank) {
+    if (rank === 1) {
+        return {
+            shell: 'border-amber-200/80 bg-gradient-to-b from-amber-50 to-white dark:border-amber-500/30 dark:from-amber-500/10 dark:to-[#151622]',
+            badge: 'bg-amber-400 text-amber-950',
+            bar: 'bg-amber-400',
+            order: 'lg:order-2 lg:-mt-4',
+        };
+    }
+    if (rank === 2) {
+        return {
+            shell: 'border-slate-200 bg-gradient-to-b from-slate-50 to-white dark:border-slate-600 dark:from-slate-500/10 dark:to-[#151622]',
+            badge: 'bg-slate-300 text-slate-800',
+            bar: 'bg-slate-400',
+            order: 'lg:order-1',
+        };
+    }
+    return {
+        shell: 'border-orange-200/80 bg-gradient-to-b from-orange-50 to-white dark:border-orange-500/30 dark:from-orange-500/10 dark:to-[#151622]',
+        badge: 'bg-orange-300 text-orange-950',
+        bar: 'bg-orange-400',
+        order: 'lg:order-3',
+    };
+}
+
+function RankBadge({ rank }) {
+    const tone =
+        rank === 1
+            ? 'bg-amber-400 text-amber-950'
+            : rank === 2
+              ? 'bg-slate-300 text-slate-800'
+              : rank === 3
+                ? 'bg-orange-300 text-orange-950'
+                : 'bg-[#eef3f9] text-[#4b5568] dark:bg-slate-800 dark:text-slate-300';
+
+    return (
+        <span
+            className={
+                'inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold tabular-nums ' +
+                tone
+            }
+        >
+            {rank}
+        </span>
+    );
+}
+
+function PodiumCard({ row, topPoints }) {
+    const tone = podiumTone(row.rank);
+    const width =
+        topPoints > 0
+            ? Math.max(12, Math.round((row.points / topPoints) * 100))
+            : 0;
+
+    return (
+        <div
+            className={
+                'rounded-2xl border p-5 shadow-sm ' +
+                tone.shell +
+                ' ' +
+                tone.order
+            }
+        >
+            <div className="flex items-start justify-between gap-3">
+                <span
+                    className={
+                        'inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ' +
+                        tone.badge
+                    }
+                >
+                    {row.rank}
+                </span>
+                {row.rank === 1 && (
+                    <TrophyIcon className="h-5 w-5 text-amber-500" aria-hidden />
+                )}
+            </div>
+            <div className="mt-4 flex flex-col items-center text-center">
+                <UserAvatar
+                    user={row}
+                    className="h-14 w-14 text-sm"
+                    ringClassName="ring-2 ring-white dark:ring-slate-700"
+                />
+                <p className="mt-3 line-clamp-2 text-sm font-semibold text-[#323338] dark:text-white">
+                    {row.name}
+                </p>
+                <p className="mt-0.5 text-xs uppercase tracking-wide text-[#676879] dark:text-slate-400">
+                    {row.initials}
+                </p>
+                <p className="mt-3 text-3xl font-bold tabular-nums tracking-tight text-[#323338] dark:text-white">
+                    {formatPoints(row.points)}
+                </p>
+                <p className="text-xs text-[#676879] dark:text-slate-400">
+                    {row.revisions === 1
+                        ? '1 revision'
+                        : `${row.revisions} revisions`}
+                </p>
+                <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/80 dark:bg-slate-800">
+                    <div
+                        className={'h-full rounded-full ' + tone.bar}
+                        style={{ width: `${width}%` }}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default function Ranking({ ranking = null }) {
+    const defaults = currentMonthRange();
+    const from = ranking?.from ?? defaults.start;
+    const to = ranking?.to ?? defaults.end;
+    const rangeLabel = ranking?.label ?? `${from} – ${to}`;
+    const rows = ranking?.ranking ?? [];
+
+    const [startDate, setStartDate] = useState(from);
+    const [endDate, setEndDate] = useState(to);
+
+    useEffect(() => {
+        setStartDate(from);
+        setEndDate(to);
+    }, [from, to]);
+
+    const applyRange = (start, end) => {
+        if (!start || !end) {
+            return;
+        }
+
+        router.get(
+            route('job.ranking', { from: start, to: end }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                only: ['ranking'],
+            },
+        );
+    };
+
+    const resetThisMonth = () => {
+        const month = currentMonthRange();
+        setStartDate(month.start);
+        setEndDate(month.end);
+        applyRange(month.start, month.end);
+    };
+
+    const isThisMonth =
+        startDate === defaults.start && endDate === defaults.end;
+
+    const topPoints = rows[0]?.points ?? 0;
+    const podium = useMemo(() => rows.slice(0, 3), [rows]);
+    const rest = useMemo(() => rows.slice(3), [rows]);
+
+    return (
+        <AuthenticatedLayout
+            header={
+                <div className="min-w-0">
+                    <h2 className="text-xl font-semibold leading-tight text-[#323338] dark:text-white">
+                        Ranking
+                    </h2>
+                    <p className="mt-1 text-sm text-[#676879] dark:text-[#94a3b8]">
+                        Highest points per drafter using Scoring Rules.
+                    </p>
+                </div>
+            }
+        >
+            <Head title="Ranking" />
+
+            <div className="space-y-5">
+                <div className="flex flex-col gap-3 rounded-2xl border border-[#e6e9ef] bg-white/90 p-4 shadow-sm backdrop-blur dark:border-[#2f3347] dark:bg-[#1a1b2e] sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p className="text-sm font-semibold text-[#323338] dark:text-slate-100">
+                            {rangeLabel}
+                        </p>
+                        <p className="text-xs text-[#676879] dark:text-slate-400">
+                            Defaults to this month. Pick a start and end date in
+                            one field.
+                        </p>
+                    </div>
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[22rem] sm:flex-row sm:items-center">
+                        <DateRangePicker
+                            id="ranking-date-range"
+                            className="w-full flex-1"
+                            startDate={startDate}
+                            endDate={endDate}
+                            placeholder="Select start and end date"
+                            onChange={({ start, end }) => {
+                                setStartDate(start);
+                                setEndDate(end);
+                                if (start && end) {
+                                    applyRange(start, end);
+                                }
+                            }}
+                        />
+                        <button
+                            type="button"
+                            onClick={resetThisMonth}
+                            disabled={isThisMonth}
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-default disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
+                            aria-label="Jump to this month"
+                        >
+                            <FunnelIcon className="h-3.5 w-3.5" aria-hidden />
+                            This month
+                        </button>
+                    </div>
+                </div>
+
+                {rows.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#d5dbe7] bg-white px-6 py-20 text-center dark:border-[#2f3347] dark:bg-[#1a1b2e]">
+                        <TrophyIcon className="h-10 w-10 text-slate-300 dark:text-slate-600" />
+                        <p className="text-sm font-medium text-[#323338] dark:text-slate-200">
+                            No ranked drafters for {rangeLabel}
+                        </p>
+                        <p className="max-w-md text-sm text-[#676879] dark:text-slate-400">
+                            Points come from revision types (WD, DA, SD, …)
+                            matched to Scoring Rules.
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid gap-4 md:grid-cols-3">
+                            {podium.map((row) => (
+                                <PodiumCard
+                                    key={row.user_id}
+                                    row={row}
+                                    topPoints={topPoints}
+                                />
+                            ))}
+                        </div>
+
+                        <div className="overflow-hidden rounded-2xl border border-[#e6e9ef] bg-white shadow-sm dark:border-[#2f3347] dark:bg-[#1a1b2e]">
+                            <div className="flex items-center justify-between border-b border-[#e6e9ef] px-4 py-3 dark:border-[#2f3347]">
+                                <p className="text-sm font-semibold text-[#323338] dark:text-slate-100">
+                                    Full standings
+                                </p>
+                                <p className="text-xs text-[#676879] dark:text-slate-400">
+                                    {rows.length === 1
+                                        ? '1 drafter'
+                                        : `${rows.length} drafters`}
+                                </p>
+                            </div>
+
+                            <ul className="divide-y divide-[#eef1f6] dark:divide-[#2f3347]">
+                                {rows.map((row) => {
+                                    const barWidth =
+                                        topPoints > 0
+                                            ? Math.max(
+                                                  6,
+                                                  Math.round(
+                                                      (row.points /
+                                                          topPoints) *
+                                                          100,
+                                                  ),
+                                              )
+                                            : 0;
+                                    const isPodium = row.rank <= 3;
+
+                                    return (
+                                        <li
+                                            key={row.user_id}
+                                            className={
+                                                'px-4 py-3.5 transition hover:bg-[#f7f9fc] dark:hover:bg-[#151622]/ ' +
+                                                (isPodium && rest.length > 0
+                                                    ? 'bg-[#fbfcfe] dark:bg-[#17182a]'
+                                                    : '')
+                                            }
+                                        >
+                                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+                                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                                    <RankBadge rank={row.rank} />
+                                                    <UserAvatar
+                                                        user={row}
+                                                        className="h-10 w-10 text-xs"
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <p className="truncate font-semibold text-[#323338] dark:text-slate-100">
+                                                            {row.name}
+                                                        </p>
+                                                        <p className="text-xs text-[#676879] dark:text-slate-400">
+                                                            {row.initials} ·{' '}
+                                                            {row.revisions === 1
+                                                                ? '1 revision'
+                                                                : `${row.revisions} revisions`}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="w-full max-w-xs lg:w-44">
+                                                    <div className="flex items-baseline justify-between gap-2">
+                                                        <span className="text-lg font-bold tabular-nums text-[#323338] dark:text-white">
+                                                            {formatPoints(
+                                                                row.points,
+                                                            )}
+                                                        </span>
+                                                        <span className="text-[11px] uppercase tracking-wide text-[#676879] dark:text-slate-400">
+                                                            pts
+                                                        </span>
+                                                    </div>
+                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#eef3f9] dark:bg-slate-800">
+                                                        <div
+                                                            className="h-full rounded-full bg-[#0073ea]"
+                                                            style={{
+                                                                width: `${barWidth}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex min-w-0 flex-[1.2] flex-wrap gap-1.5 lg:justify-end">
+                                                    {Object.entries(
+                                                        row.breakdown ?? {},
+                                                    ).map(([type, pts]) => (
+                                                        <span
+                                                            key={type}
+                                                            className="inline-flex items-center rounded-md border border-[#e6e9ef] bg-[#f7f9fc] px-2 py-0.5 text-[11px] font-medium text-[#40506b] dark:border-[#2f3347] dark:bg-[#151622] dark:text-slate-300"
+                                                        >
+                                                            {type}{' '}
+                                                            <span className="ml-1 tabular-nums text-[#0073ea] dark:text-sky-400">
+                                                                {pts}
+                                                            </span>
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    </>
+                )}
+            </div>
+        </AuthenticatedLayout>
+    );
+}

@@ -9,6 +9,7 @@ use App\Services\HolidayService;
 use App\Services\LeaveEntitlementService;
 use App\Services\LeaveService;
 use App\Support\AppLogoFile;
+use App\Support\KillSwitch;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -49,6 +50,7 @@ class HandleInertiaRequests extends Middleware
                         'role' => $user->role->slug,
                         'role_display_name' => $user->role->name,
                         'permissions' => Permission::slugsForRole($user->role->slug),
+                        'is_super_admin' => $user->isSuperAdmin(),
                     ])
                     : null,
             ],
@@ -85,6 +87,8 @@ class HandleInertiaRequests extends Middleware
             'pendingDraftingRequestCount' => $user?->hasPermission('job.drafting-request.review')
                 ? app(DraftingRequestReviewService::class)->pendingCount()
                 : 0,
+            'kill_switch_active' => KillSwitch::active(),
+            'kill_switch_blocks_add_job' => $user && ! $user->isSuperAdmin() && KillSwitch::active(),
         ];
     }
 

@@ -1,6 +1,9 @@
 import AppLogo from '@/Components/AppLogo';
 import Dropdown from '@/Components/Dropdown';
 import GlobalSearch from '@/Components/GlobalSearch';
+import KillSwitchBlockedModal, {
+    KILL_SWITCH_BLOCKED_EVENT,
+} from '@/Components/KillSwitchBlockedModal';
 import ThemeToggle from '@/Components/ThemeToggle';
 import UserAvatar from '@/Components/UserAvatar';
 import {
@@ -22,9 +25,11 @@ import {
     MegaphoneIcon,
     DocumentTextIcon,
     PaintBrushIcon,
+    PowerIcon,
     Squares2X2Icon,
     ShieldCheckIcon,
     SparklesIcon,
+    TrophyIcon,
     UsersIcon,
     WrenchScrewdriverIcon,
     XMarkIcon,
@@ -102,6 +107,8 @@ function NavItem({
             href={href}
             onClick={onNavigate}
             title={collapsed ? title : undefined}
+            aria-current={active ? 'page' : undefined}
+            data-sidebar-active={active ? 'true' : undefined}
             className={
                 'group flex items-center rounded-lg text-sm font-medium transition ' +
                 (collapsed
@@ -124,6 +131,8 @@ function SidebarSubLink({ href, active, children, onNavigate }) {
         <Link
             href={href}
             onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            data-sidebar-active={active ? 'true' : undefined}
             className={
                 'block rounded-lg py-2 pe-3 ps-10 text-sm font-medium transition ' +
                 (active
@@ -137,19 +146,41 @@ function SidebarSubLink({ href, active, children, onNavigate }) {
 }
 
 export default function AuthenticatedLayout({ header, children }) {
+    const page = usePage();
     const {
         auth,
         logo_url: logoUrl,
         pendingLeaveCount = 0,
         pendingDraftingRequestCount = 0,
         pendingPasswordChangeCount = 0,
-    } = usePage().props;
+        kill_switch_active: killSwitchActive = false,
+        kill_switch_blocks_add_job: killSwitchBlocksAddJob = false,
+    } = page.props;
+    const pageUrl = page.url;
     const user = auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
+    const [showKillSwitchModal, setShowKillSwitchModal] = useState(false);
     const lastVisibleMode = useRef(
         sidebarMode === 'hidden' ? 'expanded' : sidebarMode,
     );
+
+    useEffect(() => {
+        if (!killSwitchBlocksAddJob) {
+            setShowKillSwitchModal(false);
+        }
+    }, [killSwitchBlocksAddJob]);
+
+    useEffect(() => {
+        const openModal = () => {
+            if (killSwitchBlocksAddJob) {
+                setShowKillSwitchModal(true);
+            }
+        };
+        window.addEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
+        return () =>
+            window.removeEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
+    }, [killSwitchBlocksAddJob]);
 
     const closeSidebar = () => setSidebarOpen(false);
     const isMinimized = sidebarMode === 'minimized';
@@ -171,6 +202,8 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const permissions = user?.permissions ?? [];
     const can = (slug) => permissions.includes(slug);
+    const isAdministrator = user?.role === 'admin';
+    const isSuperAdmin = Boolean(user?.is_super_admin);
     const canBuildingType = can('settings.building-type.view');
     const canStoreyLevel = can('settings.storey-level.view');
     const canSdaType = can('settings.sda-type.view');
@@ -195,6 +228,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const canReviewDraftingRequests = can('job.drafting-request.review');
     const canJobList = can('job.list.view');
     const canStatistic = can('job.statistic.view');
+    const canRanking = can('job.ranking.view');
     const canAnnouncements = can('announcements.view');
     const canAnnouncementsManage = can('announcements.manage');
     const canTimesheet = can('timesheet.view') || can('timesheet.view-all');
@@ -228,6 +262,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const isJobList =
         route().current('job.list') || route().current('job.board');
     const isJobStatusChart = route().current('job.status-chart');
+    const isRanking = route().current('job.ranking');
     const isTimesheet = route().current('timesheet.index');
     const isLeaveApprovals = route().current('leave.approvals');
     const isPublicHolidays = route().current('public-holidays.index');
@@ -263,6 +298,7 @@ export default function AuthenticatedLayout({ header, children }) {
     );
     const isPermissions = route().current('settings.permissions.edit');
     const isActivityLogs = route().current('settings.activity-logs.index');
+    const isKillSwitch = route().current('settings.kill-switch.index');
     const isUserManual = route().current('settings.user-manual');
     const isProfile = route().current('profile.edit');
     const isRolesIndex = route().current('settings.roles.index');
@@ -294,6 +330,7 @@ export default function AuthenticatedLayout({ header, children }) {
         canActivityLogs ||
         canUserManual ||
         canRoles ||
+        isSuperAdmin ||
         canManageLeave ||
         canViewLeaveCredits ||
         canViewAttendanceHistory ||
@@ -302,6 +339,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const [archiMenuOpen, setArchiMenuOpen] = useState(isArchiMenuSection);
     const [designMenuOpen, setDesignMenuOpen] = useState(isDesignMenuSection);
+    const sidebarNavRef = useRef(null);
 
     useEffect(() => {
         if (isArchiMenuSection) {
@@ -314,6 +352,35 @@ export default function AuthenticatedLayout({ header, children }) {
             setDesignMenuOpen(true);
         }
     }, [isDesignMenuSection]);
+
+    useEffect(() => {
+        const nav = sidebarNavRef.current;
+        if (!nav) {
+            return undefined;
+        }
+
+        const frame = window.requestAnimationFrame(() => {
+            const activeItem = nav.querySelector('[data-sidebar-active="true"]');
+            if (!activeItem) {
+                return;
+            }
+
+            activeItem.scrollIntoView({
+                block: 'nearest',
+                inline: 'nearest',
+                behavior: 'auto',
+            });
+        });
+
+        return () => window.cancelAnimationFrame(frame);
+    }, [
+        pageUrl,
+        archiMenuOpen,
+        designMenuOpen,
+        isMinimized,
+        isHidden,
+        sidebarOpen,
+    ]);
 
     return (
         <div className="min-h-screen overflow-x-hidden bg-slate-100 dark:bg-[#0a0c14]">
@@ -425,11 +492,128 @@ export default function AuthenticatedLayout({ header, children }) {
                 </div>
 
                 <nav
+                    ref={sidebarNavRef}
                     className={
                         'flex-1 space-y-1 overflow-y-auto ' +
                         (isMinimized ? 'p-3 lg:p-2' : 'p-3')
                     }
                 >
+                    <div
+                        className={
+                            'mb-3 border-b border-slate-200 pb-4 dark:border-slate-800 ' +
+                            (isMinimized ? 'lg:pb-3' : '')
+                        }
+                    >
+                        {can('profile.view') ? (
+                            <Link
+                                href={route('profile.edit')}
+                                onClick={closeSidebar}
+                                title={user.name}
+                                className={
+                                    'flex items-center rounded-xl p-2.5 transition hover:bg-slate-50 dark:hover:bg-slate-800 ' +
+                                    (isMinimized
+                                        ? 'justify-center gap-0 lg:gap-0'
+                                        : 'gap-3.5') +
+                                    ' ' +
+                                    (isProfile
+                                        ? 'bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-950/40 dark:ring-sky-900/50'
+                                        : '')
+                                }
+                                aria-current={isProfile ? 'page' : undefined}
+                            >
+                                <UserAvatar
+                                    user={user}
+                                    className={
+                                        isMinimized
+                                            ? 'h-12 w-12 text-base lg:h-10 lg:w-10 lg:text-sm'
+                                            : 'h-12 w-12 text-base'
+                                    }
+                                    ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
+                                />
+                                <div
+                                    className={
+                                        'min-w-0 flex-1 ' +
+                                        (isMinimized ? 'lg:hidden' : '')
+                                    }
+                                >
+                                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                        {user.name}
+                                    </p>
+                                    {(user.role || user.role_display_name) && (
+                                        <p className="mt-1.5 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            {user.role_display_name ??
+                                                roleLabel(user.role)}
+                                        </p>
+                                    )}
+                                </div>
+                            </Link>
+                        ) : (
+                            <div
+                                className={
+                                    'flex items-center p-2.5 ' +
+                                    (isMinimized
+                                        ? 'justify-center gap-0'
+                                        : 'gap-3.5')
+                                }
+                                title={user.name}
+                            >
+                                <UserAvatar
+                                    user={user}
+                                    className={
+                                        isMinimized
+                                            ? 'h-12 w-12 text-base lg:h-10 lg:w-10 lg:text-sm'
+                                            : 'h-12 w-12 text-base'
+                                    }
+                                    ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
+                                />
+                                <div
+                                    className={
+                                        'min-w-0 flex-1 ' +
+                                        (isMinimized ? 'lg:hidden' : '')
+                                    }
+                                >
+                                    <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                        {user.name}
+                                    </p>
+                                    {(user.role || user.role_display_name) && (
+                                        <p className="mt-1.5 inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            {user.role_display_name ??
+                                                roleLabel(user.role)}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    {isSuperAdmin && (
+                        <NavItem
+                            href={route('settings.kill-switch.index')}
+                            active={isKillSwitch}
+                            onNavigate={closeSidebar}
+                            collapsed={isMinimized}
+                            label="Kill switch"
+                            icon={
+                                <PowerIcon
+                                    className={
+                                        'h-5 w-5 shrink-0 ' +
+                                        (killSwitchActive
+                                            ? 'text-rose-500'
+                                            : 'text-slate-400 group-hover:text-slate-500')
+                                    }
+                                    aria-hidden
+                                />
+                            }
+                        >
+                            <span className="flex flex-1 items-center justify-between gap-2">
+                                Kill switch
+                                {killSwitchActive && (
+                                    <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
+                                        On
+                                    </span>
+                                )}
+                            </span>
+                        </NavItem>
+                    )}
                     {can('dashboard.view') && (
                         <NavItem
                             href={route('dashboard')}
@@ -492,6 +676,22 @@ export default function AuthenticatedLayout({ header, children }) {
                             }
                         >
                             Statistic
+                        </NavItem>
+                    )}
+                    {canRanking && (
+                        <NavItem
+                            href={route('job.ranking')}
+                            active={isRanking}
+                            onNavigate={closeSidebar}
+                            collapsed={isMinimized}
+                            icon={
+                                <TrophyIcon
+                                    className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-slate-500"
+                                    aria-hidden
+                                />
+                            }
+                        >
+                            Ranking
                         </NavItem>
                     )}
                     {canTimesheet && (
@@ -884,7 +1084,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                 canPermissionsPage ||
                                 canActivityLogs ||
                                 canUserManual ||
-                                canRoles) && (
+                                canRoles ||
+                                isSuperAdmin) && (
                                 <>
                                     <p
                                         className={
@@ -998,6 +1199,37 @@ export default function AuthenticatedLayout({ header, children }) {
                                             Activity logs
                                         </NavItem>
                                     )}
+                                    {isSuperAdmin && (
+                                        <NavItem
+                                            href={route(
+                                                'settings.kill-switch.index',
+                                            )}
+                                            active={isKillSwitch}
+                                            onNavigate={closeSidebar}
+                                            collapsed={isMinimized}
+                                            label="Kill switch"
+                                            icon={
+                                                <PowerIcon
+                                                    className={
+                                                        'h-5 w-5 shrink-0 ' +
+                                                        (killSwitchActive
+                                                            ? 'text-rose-500'
+                                                            : 'text-slate-400 group-hover:text-slate-500')
+                                                    }
+                                                    aria-hidden
+                                                />
+                                            }
+                                        >
+                                            <span className="flex flex-1 items-center justify-between gap-2">
+                                                Kill switch
+                                                {killSwitchActive && (
+                                                    <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
+                                                        On
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </NavItem>
+                                    )}
                                     {canUserManual && (
                                         <NavItem
                                             href={route('settings.user-manual')}
@@ -1019,104 +1251,12 @@ export default function AuthenticatedLayout({ header, children }) {
                         </div>
                     )}
                 </nav>
-
-                <div
-                    className={
-                        'shrink-0 border-t border-slate-200 dark:border-slate-800 ' +
-                        (isMinimized ? 'p-2 lg:p-2' : 'p-3')
-                    }
-                >
-                    {can('profile.view') ? (
-                        <Link
-                            href={route('profile.edit')}
-                            onClick={closeSidebar}
-                            title={user.name}
-                            className={
-                                'flex rounded-lg p-2 transition hover:bg-slate-50 dark:hover:bg-slate-800 ' +
-                                (isMinimized
-                                    ? 'justify-center gap-0 lg:gap-0'
-                                    : 'gap-3') +
-                                ' ' +
-                                (isProfile
-                                    ? 'bg-sky-50 ring-1 ring-sky-100 dark:bg-sky-950/40 dark:ring-sky-900/50'
-                                    : '')
-                            }
-                            aria-current={isProfile ? 'page' : undefined}
-                        >
-                            <UserAvatar
-                                user={user}
-                                className={
-                                    isMinimized
-                                        ? 'h-10 w-10 text-sm lg:h-8 lg:w-8 lg:text-xs'
-                                        : 'h-10 w-10 text-sm'
-                                }
-                                ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
-                            />
-                            <div
-                                className={
-                                    'min-w-0 flex-1 ' +
-                                    (isMinimized ? 'lg:hidden' : '')
-                                }
-                            >
-                                <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                                    {user.email}
-                                </p>
-                                {(user.role || user.role_display_name) && (
-                                    <p className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        {user.role_display_name ??
-                                            roleLabel(user.role)}
-                                    </p>
-                                )}
-                            </div>
-                        </Link>
-                    ) : (
-                        <div
-                            className={
-                                'flex p-2 ' +
-                                (isMinimized ? 'justify-center gap-0' : 'gap-3')
-                            }
-                            title={user.name}
-                        >
-                            <UserAvatar
-                                user={user}
-                                className={
-                                    isMinimized
-                                        ? 'h-10 w-10 text-sm lg:h-8 lg:w-8 lg:text-xs'
-                                        : 'h-10 w-10 text-sm'
-                                }
-                                ringClassName="ring-2 ring-slate-100 dark:ring-slate-700"
-                            />
-                            <div
-                                className={
-                                    'min-w-0 flex-1 ' +
-                                    (isMinimized ? 'lg:hidden' : '')
-                                }
-                            >
-                                <p className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
-                                    {user.name}
-                                </p>
-                                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                                    {user.email}
-                                </p>
-                                {(user.role || user.role_display_name) && (
-                                    <p className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                        {user.role_display_name ??
-                                            roleLabel(user.role)}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </div>
             </aside>
 
             {/* Main: navbar + content */}
             <div
                 className={
-                    'flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ' +
+                    'relative flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ' +
                     (isHidden
                         ? 'lg:pl-0'
                         : isMinimized
@@ -1124,7 +1264,9 @@ export default function AuthenticatedLayout({ header, children }) {
                           : 'lg:pl-64')
                 }
             >
-                <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6">
+                <header
+                    className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:gap-4 sm:px-6"
+                >
                     <button
                         type="button"
                         className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
@@ -1195,6 +1337,18 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+                    {isSuperAdmin && killSwitchActive && (
+                        <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-200">
+                            Kill switch is ON. Masterlist encode and Add item on
+                            APM/DPM are blocked for everyone else.{' '}
+                            <Link
+                                href={route('settings.kill-switch.index')}
+                                className="font-semibold underline underline-offset-2"
+                            >
+                                Manage kill switch
+                            </Link>
+                        </div>
+                    )}
                     {header && (
                         <div className="mb-6 border-b border-slate-200 pb-4 dark:border-slate-800">
                             {header}
@@ -1202,6 +1356,13 @@ export default function AuthenticatedLayout({ header, children }) {
                     )}
                     <div className="w-full min-w-0">{children}</div>
                 </main>
+
+                {!isSuperAdmin && (
+                    <KillSwitchBlockedModal
+                        show={showKillSwitchModal && killSwitchBlocksAddJob}
+                        onClose={() => setShowKillSwitchModal(false)}
+                    />
+                )}
             </div>
         </div>
     );

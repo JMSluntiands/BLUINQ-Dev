@@ -254,9 +254,16 @@ class JobBoardController extends Controller
             DraftingRequest::STATUS_SUBMITTED => [
                 DraftingRequest::STATUS_SUBMITTED,
                 DraftingRequest::STATUS_QUOTE_SENT,
-                DraftingRequest::STATUS_INVOICED,
-                DraftingRequest::STATUS_PAID,
                 'completed_projects',
+            ],
+            DraftingRequest::STATUS_FOR_INVOICE => [
+                DraftingRequest::STATUS_FOR_INVOICE,
+            ],
+            DraftingRequest::STATUS_INVOICED => [
+                DraftingRequest::STATUS_INVOICED,
+            ],
+            DraftingRequest::STATUS_PAID => [
+                DraftingRequest::STATUS_PAID,
             ],
             DraftingRequest::STATUS_CANCELLED => [
                 DraftingRequest::STATUS_CANCELLED,
@@ -871,6 +878,19 @@ class JobBoardController extends Controller
 
         return Inertia::render('Job/StatusChart', [
             'jobStatusChart' => $this->board->jobStatusChartPayload($request, $jobStatusDate),
+        ]);
+    }
+
+    public function ranking(Request $request): Response
+    {
+        $from = $request->string('from')->toString();
+        $to = $request->string('to')->toString();
+
+        return Inertia::render('Job/Ranking', [
+            'ranking' => $this->board->pointsRankingPayload(
+                preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) ? $from : null,
+                preg_match('/^\d{4}-\d{2}-\d{2}$/', $to) ? $to : null,
+            ),
         ]);
     }
 
