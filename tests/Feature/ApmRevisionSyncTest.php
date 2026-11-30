@@ -165,10 +165,13 @@ class ApmRevisionSyncTest extends TestCase
                 )
                 ->where(
                     'statusGroupOptions',
-                    fn ($options) => collect($options)->contains(
-                        fn ($option) => $option['value'] === 'completed'
-                            && $option['label'] === 'Completed',
-                    ),
+                    fn ($options) => collect($options)->pluck('value')->all() === [
+                        'new',
+                        'drafting_wip',
+                        'for_checking',
+                        'submitted',
+                        'cancelled',
+                    ],
                 ));
     }
 
@@ -478,9 +481,6 @@ class ApmRevisionSyncTest extends TestCase
                     ['value' => 'drafting_wip', 'label' => 'Work In Progress'],
                     ['value' => 'for_checking', 'label' => 'For Checking'],
                     ['value' => 'submitted', 'label' => 'Submitted'],
-                    ['value' => 'for_invoice', 'label' => 'For Invoice'],
-                    ['value' => 'invoiced', 'label' => 'Invoiced'],
-                    ['value' => 'paid', 'label' => 'Paid'],
                     ['value' => 'cancelled', 'label' => 'Cancelled'],
                 ])
                 ->where('jobs.data.0.id', $job->id)
@@ -514,7 +514,7 @@ class ApmRevisionSyncTest extends TestCase
         );
 
         $this->actingAs($user)
-            ->get(route('job.list', ['page_new' => 2]))
+            ->get(route('job.list', ['page_new' => 2, 'per_page' => 10]))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Job/Board')
@@ -1186,9 +1186,6 @@ class ApmRevisionSyncTest extends TestCase
                     ['value' => 'drafting_wip', 'label' => 'Work In Progress'],
                     ['value' => 'for_checking', 'label' => 'For Checking'],
                     ['value' => 'submitted', 'label' => 'Submitted'],
-                    ['value' => 'for_invoice', 'label' => 'For Invoice'],
-                    ['value' => 'invoiced', 'label' => 'Invoiced'],
-                    ['value' => 'paid', 'label' => 'Paid'],
                     ['value' => 'cancelled', 'label' => 'Cancelled'],
                 ])
                 ->where(
