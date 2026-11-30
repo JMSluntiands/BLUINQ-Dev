@@ -7,6 +7,7 @@ use App\Models\DraftingRequest;
 use App\Models\DraftingRequestComment;
 use App\Models\DraftingRequestAssignment;
 use App\Models\DraftingRequestRevision;
+use App\Models\ScoringRule;
 use App\Models\User;
 use App\Support\AppClock;
 use Carbon\Carbon;
@@ -665,6 +666,162 @@ class DraftingRequestBoardService
             'series' => $series,
             'entries' => $entries,
         ];
+    }
+
+    /**
+     * Rank drafters by Scoring Rules points for revisions in a date range.
+     * Defaults to the current calendar month when no dates are provided.
+     *
+     * @return array{
+     *     from: string,
+     *     to: string,
+     *     label: string,
+     *     ranking: list<array{
+     *         rank: int,
+     *         user_id: int,
+     *         name: string,
+     *         initials: string,
+     *         profile_image_url: ?string,
+     *         points: int,
+     *         revisions: int,
+     *         breakdown: array<string, int>
+     *     }>
+     * }
+     */
+    public function pointsRankingPayload(?string $from = null, ?string $to = null): array
+    {
+        $tz = AppClock::timezone();
+        $today = Carbon::today($tz);
+        $defaultFrom = $today->copy()->startOfMonth();
+        $defaultTo = $today->copy()->endOfMonth();
+
+        $fromDate = ($from !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $from))
+            ? Carbon::createFromFormat('Y-m-d', $from, $tz)->startOfDay()
+            : $defaultFrom->copy();
+        $toDate = ($to !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $to))
+            ? Carbon::createFromFormat('Y-m-d', $to, $tz)->startOfDay()
+            : $defaultTo->copy();
+
+        if ($fromDate->greaterThan($toDate)) {
+            [$fromDate, $toDate] = [$toDate->copy(), $fromDate->copy()];
+        }
+
+        $range = [$fromDate->toDateString(), $toDate->toDateString()];
+        $pointsByType = ScoringRule::pointsByType();
+        $otherPoints = (int) ($pointsByType['OTHER'] ?? 0);
+
+        $requestIds = DraftingRequest::query()
+            ->reviewAccepted()
+            ->tap(fn (Builder $query) => $this->applyEitherProjectBoardFilter($query))
+            ->pluck('id');
+
+        /** @var array<int, array{user: User, points: int, revisions: int, breakdown: array<string, int>}> $buckets */
+        $buckets = [];
+
+        if ($requestIds->isNotEmpty()) {
+            $revisions = DraftingRequestRevision::query()
+                ->with('drafter:id,name,initials,profile_image,updated_at')
+                ->whereIn('drafting_request_id', $requestIds)
+                ->whereNotNull('drafter_user_id')
+                ->where(function (Builder $query) use ($range) {
+                    $query->whereBetween('log_date', $range)
+                        ->orWhereBetween('submitted_date', $range);
+                })
+                ->orderBy('log_date')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($revisions as $revision) {
+                $drafter = $revision->drafter;
+                if ($drafter === null) {
+                    continue;
+                }
+
+                $type = $this->scoringTypeKey($revision->category, $pointsByType);
+                $points = (int) ($pointsByType[$type] ?? $otherPoints);
+                $userId = (int) $drafter->id;
+
+                if (! isset($buckets[$userId])) {
+                    $buckets[$userId] = [
+                        'user' => $drafter,
+                        'points' => 0,
+                        'revisions' => 0,
+                        'breakdown' => [],
+                    ];
+                }
+
+                $buckets[$userId]['points'] += $points;
+                $buckets[$userId]['revisions']++;
+                $buckets[$userId]['breakdown'][$type] = ($buckets[$userId]['breakdown'][$type] ?? 0) + $points;
+            }
+        }
+
+        uasort($buckets, function (array $left, array $right): int {
+            $byPoints = $right['points'] <=> $left['points'];
+            if ($byPoints !== 0) {
+                return $byPoints;
+            }
+
+            $byRevisions = $right['revisions'] <=> $left['revisions'];
+            if ($byRevisions !== 0) {
+                return $byRevisions;
+            }
+
+            return strcasecmp($left['user']->name, $right['user']->name);
+        });
+
+        $ranking = [];
+        $rank = 1;
+        foreach ($buckets as $bucket) {
+            /** @var User $user */
+            $user = $bucket['user'];
+            $breakdown = $bucket['breakdown'];
+            ksort($breakdown);
+
+            $ranking[] = [
+                'rank' => $rank,
+                'user_id' => (int) $user->id,
+                'name' => (string) $user->name,
+                'initials' => $user->badgeInitials(),
+                'profile_image_url' => $user->profile_image_url,
+                'points' => (int) $bucket['points'],
+                'revisions' => (int) $bucket['revisions'],
+                'breakdown' => $breakdown,
+            ];
+            $rank++;
+        }
+
+        $label = $fromDate->isSameDay($toDate)
+            ? $fromDate->format('M j, Y')
+            : $fromDate->format('M j, Y').' – '.$toDate->format('M j, Y');
+
+        return [
+            'from' => $fromDate->toDateString(),
+            'to' => $toDate->toDateString(),
+            'label' => $label,
+            'ranking' => $ranking,
+        ];
+    }
+
+    /**
+     * @param  array<string, int>  $pointsByType
+     */
+    private function scoringTypeKey(?string $category, array $pointsByType): string
+    {
+        foreach (explode(',', (string) $category) as $part) {
+            $token = mb_strtoupper(trim($part));
+            if ($token === '') {
+                continue;
+            }
+
+            if (array_key_exists($token, $pointsByType)) {
+                return $token;
+            }
+
+            return 'OTHER';
+        }
+
+        return 'OTHER';
     }
 
     private const LEADERBOARD_UNCATEGORIZED = '_uncategorized';

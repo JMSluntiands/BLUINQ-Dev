@@ -10,6 +10,26 @@ export default defineConfig({
         }),
         react(),
     ],
+    resolve: {
+        // Prevent duplicate React/Inertia copies across chunks (breaks usePage context).
+        dedupe: ['react', 'react-dom', '@inertiajs/react', '@inertiajs/core'],
+    },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (
+                        id.includes('node_modules/react/') ||
+                        id.includes('node_modules/react-dom/') ||
+                        id.includes('node_modules/scheduler/') ||
+                        id.includes('node_modules/@inertiajs/')
+                    ) {
+                        return 'vendor-react';
+                    }
+                },
+            },
+        },
+    },
     server: {
         host: '127.0.0.1',
         port: 5173,

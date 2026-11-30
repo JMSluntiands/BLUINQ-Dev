@@ -46,6 +46,7 @@ return [
         'settings.user-milestones.destroy' => 'profile.milestones.manage',
         'job.list' => 'job.list.view',
         'job.status-chart' => 'job.statistic.view',
+        'job.ranking' => 'job.ranking.view',
         'job.board' => 'job.list.view',
         'job.board.add' => ['job.list.view', 'design.list.view'],
         'job.board.add.quick' => ['job.list.view', 'design.list.view'],
@@ -264,5 +265,7 @@ return [
         'settings.crm.categories.destroy' => 'settings.crm.categories.view',
         'settings.crm.categories.archive' => 'settings.crm.categories.view',
         'settings.crm.categories.restore' => 'settings.crm.categories.view',
+        'settings.scoring-rules.index' => 'settings.scoring-rules.view',
+        'settings.scoring-rules.update' => 'settings.scoring-rules.view',
     ],
 ];

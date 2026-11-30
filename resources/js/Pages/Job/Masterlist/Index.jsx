@@ -1,5 +1,6 @@
 import JobBoardGrid from '@/Components/JobBoard/JobBoardGrid';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
+import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
 import Pagination from '@/Components/Pagination';
 import TableSearchToolbar from '@/Components/TableSearchToolbar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -8,7 +9,7 @@ import {
     PencilSquareIcon,
     PlusIcon,
 } from '@heroicons/react/24/outline';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 function filterQueryString(filters) {
@@ -50,6 +51,8 @@ const FLASH_MESSAGES = {
 };
 
 export default function Index({ draftingRequests, filters = {} }) {
+    const { kill_switch_blocks_add_job: blocksAddJob = false } =
+        usePage().props;
     const rows = draftingRequests?.data ?? [];
     const [liveSearch, setLiveSearch] = useState('');
     const hasSearch = Boolean(
@@ -119,13 +122,25 @@ export default function Index({ draftingRequests, filters = {} }) {
                             Requests.
                         </p>
                     </div>
-                    <Link
-                        href={route('job.masterlist.create')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600"
-                    >
-                        <PlusIcon className="h-4 w-4" aria-hidden />
-                        Encode project
-                    </Link>
+                    {blocksAddJob ? (
+                        <button
+                            type="button"
+                            title="Please contact admin to activate."
+                            onClick={() => openKillSwitchBlockedModal()}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white opacity-60 shadow-sm"
+                        >
+                            <PlusIcon className="h-4 w-4" aria-hidden />
+                            Encode project
+                        </button>
+                    ) : (
+                        <Link
+                            href={route('job.masterlist.create')}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-600"
+                        >
+                            <PlusIcon className="h-4 w-4" aria-hidden />
+                            Encode project
+                        </Link>
+                    )}
                 </div>
             }
         >
@@ -164,16 +179,31 @@ export default function Index({ draftingRequests, filters = {} }) {
                     onPriorityUpdated={reloadList}
                     renderActions={(job) => (
                         <div className="inline-flex items-center gap-0.5">
-                            <Link
-                                href={
-                                    route('job.masterlist.duplicate', job.id) + q
-                                }
-                                className={iconBtn}
-                                title="Duplicate"
-                                aria-label={`Duplicate ${job.job_no}`}
-                            >
-                                <DocumentDuplicateIcon className="h-4 w-4" />
-                            </Link>
+                            {blocksAddJob ? (
+                                <button
+                                    type="button"
+                                    className={iconBtn + ' opacity-50'}
+                                    title="Please contact admin to activate."
+                                    aria-label={`Duplicate ${job.job_no}`}
+                                    onClick={() => openKillSwitchBlockedModal()}
+                                >
+                                    <DocumentDuplicateIcon className="h-4 w-4" />
+                                </button>
+                            ) : (
+                                <Link
+                                    href={
+                                        route(
+                                            'job.masterlist.duplicate',
+                                            job.id,
+                                        ) + q
+                                    }
+                                    className={iconBtn}
+                                    title="Duplicate"
+                                    aria-label={`Duplicate ${job.job_no}`}
+                                >
+                                    <DocumentDuplicateIcon className="h-4 w-4" />
+                                </Link>
+                            )}
                             {job.can_edit_masterlist ? (
                                 <Link
                                     href={

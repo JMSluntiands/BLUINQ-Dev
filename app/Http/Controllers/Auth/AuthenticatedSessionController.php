@@ -31,7 +31,14 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        $user = $request->user();
+        $user?->loadMissing('role');
+
+        $home = $user?->isSuperAdmin()
+            ? route('settings.kill-switch.index', absolute: false)
+            : route('dashboard', absolute: false);
+
+        return redirect()->intended($home);
     }
 
     /**
