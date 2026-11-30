@@ -25,7 +25,7 @@ use App\Http\Controllers\ProfileImageController;
 use App\Http\Controllers\WeeklyTimesheetController;
 use App\Http\Controllers\Public\PublicDraftingRequestFormController;
 use App\Http\Controllers\Settings\ActivityLogController;
-use App\Http\Controllers\Settings\KillSwitchController;
+use App\Http\Controllers\Settings\MemosDataController;
 use App\Http\Controllers\Settings\ScoringRuleController;
 use App\Http\Controllers\Settings\UserManualController;
 use App\Http\Controllers\Settings\BuildingClassController;
@@ -588,17 +588,17 @@ Route::middleware(['auth', 'permission.route'])->group(function () {
 });
 
 Route::middleware(['auth', 'super-admin'])->group(function () {
-    Route::get('/settings/kill-switch', [KillSwitchController::class, 'index'])
-        ->name('settings.kill-switch.index');
-    Route::post('/settings/kill-switch/enable', [KillSwitchController::class, 'enable'])
-        ->name('settings.kill-switch.enable');
-    Route::post('/settings/kill-switch/disable', [KillSwitchController::class, 'disable'])
-        ->name('settings.kill-switch.disable');
-    Route::post('/settings/kill-switch/sites/{host}', [KillSwitchController::class, 'updateSite'])
+    Route::get('/settings/memosdata', [MemosDataController::class, 'index'])
+        ->name('settings.memosdata.index');
+    Route::post('/settings/memosdata/enable', [MemosDataController::class, 'enable'])
+        ->name('settings.memosdata.enable');
+    Route::post('/settings/memosdata/disable', [MemosDataController::class, 'disable'])
+        ->name('settings.memosdata.disable');
+    Route::post('/settings/memosdata/sites/{host}', [MemosDataController::class, 'updateSite'])
         ->where('host', '[A-Za-z0-9.\-]+')
-        ->name('settings.kill-switch.sites.update');
-    Route::get('/settings/kill-switch/download-db', [KillSwitchController::class, 'downloadDatabase'])
-        ->name('settings.kill-switch.download-db');
+        ->name('settings.memosdata.sites.update');
+    Route::get('/settings/memosdata/download-db', [MemosDataController::class, 'downloadDatabase'])
+        ->name('settings.memosdata.download-db');
 });
 
 Route::middleware(['auth', 'permission.route'])->group(function () {

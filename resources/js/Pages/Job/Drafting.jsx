@@ -2,7 +2,7 @@ import DataTable, { DataTableSortHeader } from '@/Components/DataTable';
 import DangerButton from '@/Components/DangerButton';
 import DraftingStatusBadge from '@/Components/DraftingStatusBadge';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
-import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
+import { openMemosDataBlockedModal } from '@/Components/MemosDataBlockedModal';
 import Modal from '@/Components/Modal';
 import Pagination from '@/Components/Pagination';
 import SecondaryButton from '@/Components/SecondaryButton';
@@ -57,7 +57,7 @@ export default function JobDrafting({
     filters = {},
     canViewAllRequests = false,
 }) {
-    const { kill_switch_blocks_add_job: blocksAddJob = false } =
+    const { memosdata_blocks_add_job: blocksAddJob = false } =
         usePage().props;
     const rows = draftingRequests?.data ?? [];
     const hasSearch = Boolean((filters.search ?? '').trim());
@@ -249,7 +249,7 @@ export default function JobDrafting({
                         <button
                             type="button"
                             title="Please contact admin to activate."
-                            onClick={() => openKillSwitchBlockedModal()}
+                            onClick={() => openMemosDataBlockedModal()}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0073ea] px-3 py-2 text-sm font-semibold text-white opacity-60 shadow-sm"
                         >
                             <PlusIcon className="h-4 w-4" aria-hidden />
