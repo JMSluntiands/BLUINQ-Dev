@@ -28,6 +28,34 @@ class MemosDataController extends Controller
         ]);
     }
 
+    public function update(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'active' => ['required', 'boolean'],
+        ]);
+
+        $active = $request->boolean('active');
+        $remote = RemoteMemosData::pushAll($active);
+        $redirect = redirect()->route('settings.memosdata.index');
+
+        if ($remote['skipped']) {
+            return $redirect->withErrors([
+                'remote_memosdata' => 'No sites are listed in MEMOSDATA_REMOTE_URL.',
+            ]);
+        }
+
+        if (! $remote['ok']) {
+            return $redirect->withErrors([
+                'remote_memosdata' => $remote['message'],
+            ]);
+        }
+
+        return $redirect->with(
+            'status',
+            $active ? 'Bluinq.net is locked.' : 'Bluinq.net is open again.',
+        );
+    }
+
     public function enable(Request $request): RedirectResponse
     {
         MemosData::enable($request->user()?->id);

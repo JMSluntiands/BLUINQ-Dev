@@ -297,6 +297,42 @@ class MemosDataTest extends TestCase
         $this->assertFalse(MemosData::active());
     }
 
+    public function test_bluinq_button_locks_matrix_dev_and_prod_together(): void
+    {
+        config([
+            'app.url' => 'https://killswitch.luntian.com.au',
+            'bluinq.memosdata_secret' => 'test-secret',
+            'bluinq.memosdata_remote_url' => 'https://matrix.bluinq.net, https://dev.bluinq.net, https://prod.bluinq.net',
+        ]);
+
+        Http::fake([
+            'https://matrix.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+            'https://dev.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+            'https://prod.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+        ]);
+
+        $this->actingAs($this->superAdminUser())
+            ->post(route('settings.memosdata.update'), [
+                'active' => true,
+            ])
+            ->assertRedirect(route('settings.memosdata.index'))
+            ->assertSessionHas('status', 'Bluinq.net is locked.');
+
+        $this->assertFalse(MemosData::active());
+
+        foreach ([
+            'https://matrix.bluinq.net/api/memosdata',
+            'https://dev.bluinq.net/api/memosdata',
+            'https://prod.bluinq.net/api/memosdata',
+        ] as $url) {
+            Http::assertSent(function ($request) use ($url) {
+                return $request->method() === 'POST'
+                    && $request->url() === $url
+                    && $request['active'] === true;
+            });
+        }
+    }
+
     public function test_turning_on_dev_does_not_lock_matrix_or_prod(): void
     {
         config([
