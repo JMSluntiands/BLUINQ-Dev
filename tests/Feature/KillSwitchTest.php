@@ -262,9 +262,9 @@ class KillSwitchTest extends TestCase
                 'active' => true,
             ])
             ->assertRedirect(route('settings.kill-switch.index'))
-            ->assertSessionHas('status', 'other.test is locked.');
+            ->assertSessionHas('status', 'Kill switch is ON on this site and on other.test.');
 
-        $this->assertFalse(KillSwitch::active());
+        $this->assertTrue(KillSwitch::active());
 
         Http::assertSent(function ($request) {
             return $request->url() === 'https://other.test/api/kill-switch'
@@ -294,12 +294,13 @@ class KillSwitchTest extends TestCase
             ->assertRedirect(route('settings.kill-switch.index'))
             ->assertSessionHasErrors('remote_kill_switch');
 
-        $this->assertFalse(KillSwitch::active());
+        $this->assertTrue(KillSwitch::active());
     }
 
     public function test_enabling_kill_switch_locks_matrix_dev_and_prod(): void
     {
         config([
+            'app.url' => 'https://killswitch.luntian.com.au',
             'bluinq.kill_switch_secret' => 'test-secret',
             'bluinq.kill_switch_remote_url' => 'https://matrix.bluinq.net, https://dev.bluinq.net, https://prod.bluinq.net',
         ]);
@@ -317,20 +318,24 @@ class KillSwitchTest extends TestCase
                 'active' => true,
             ])
             ->assertRedirect(route('settings.kill-switch.index'))
-            ->assertSessionHas('status', 'dev.bluinq.net is locked.');
+            ->assertSessionHas(
+                'status',
+                'Kill switch is ON on this site and on matrix.bluinq.net, dev.bluinq.net, and prod.bluinq.net.',
+            );
 
-        $this->assertFalse(KillSwitch::active());
+        $this->assertTrue(KillSwitch::active());
 
-        Http::assertSent(function ($request) {
-            return $request->method() === 'POST'
-                && $request->url() === 'https://dev.bluinq.net/api/kill-switch'
-                && $request['active'] === true;
-        });
-
-        Http::assertNotSent(function ($request) {
-            return $request->method() === 'POST'
-                && $request->url() !== 'https://dev.bluinq.net/api/kill-switch';
-        });
+        foreach ([
+            'https://matrix.bluinq.net/api/kill-switch',
+            'https://dev.bluinq.net/api/kill-switch',
+            'https://prod.bluinq.net/api/kill-switch',
+        ] as $url) {
+            Http::assertSent(function ($request) use ($url) {
+                return $request->method() === 'POST'
+                    && $request->url() === $url
+                    && $request['active'] === true;
+            });
+        }
     }
 
     public function test_kill_switch_page_lists_each_remote_site(): void

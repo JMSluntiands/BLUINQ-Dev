@@ -30,20 +30,12 @@ class KillSwitchController extends Controller
 
     public function enable(Request $request): RedirectResponse
     {
-        KillSwitch::enable($request->user()?->id);
-
-        return redirect()
-            ->route('settings.kill-switch.index')
-            ->with('status', 'This site is locked. Add item is blocked here.');
+        return $this->syncEverywhere($request, true);
     }
 
-    public function disable(): RedirectResponse
+    public function disable(Request $request): RedirectResponse
     {
-        KillSwitch::disable();
-
-        return redirect()
-            ->route('settings.kill-switch.index')
-            ->with('status', 'This site is open. Add item is available here.');
+        return $this->syncEverywhere($request, false);
     }
 
     public function updateSite(Request $request, string $host): RedirectResponse
@@ -52,16 +44,64 @@ class KillSwitchController extends Controller
             'active' => ['required', 'boolean'],
         ]);
 
-        $result = RemoteKillSwitch::pushHost($host, $request->boolean('active'));
-        $redirect = redirect()->route('settings.kill-switch.index');
-
-        if (! $result['ok']) {
-            return $redirect->withErrors([
-                'remote_kill_switch' => $result['message'],
-            ]);
+        $known = false;
+        foreach (RemoteKillSwitch::targets() as $target) {
+            if (strcasecmp($target['host'], $host) === 0) {
+                $known = true;
+                break;
+            }
         }
 
-        return $redirect->with('status', $result['message']);
+        if (! $known) {
+            return redirect()
+                ->route('settings.kill-switch.index')
+                ->withErrors([
+                    'remote_kill_switch' => 'That site is not in KILL_SWITCH_REMOTE_URL.',
+                ]);
+        }
+
+        return $this->syncEverywhere($request, $request->boolean('active'));
+    }
+
+    private function syncEverywhere(Request $request, bool $active): RedirectResponse
+    {
+        if ($active) {
+            KillSwitch::enable($request->user()?->id);
+        } else {
+            KillSwitch::disable();
+        }
+
+        $remote = RemoteKillSwitch::pushAll($active);
+        $redirect = redirect()->route('settings.kill-switch.index');
+
+        if ($remote['skipped']) {
+            return $redirect->with(
+                'status',
+                $active
+                    ? 'This site is locked. Add item is blocked here.'
+                    : 'This site is open. Add item is available here.',
+            );
+        }
+
+        if (! $remote['ok']) {
+            return $redirect
+                ->with(
+                    'status',
+                    $active
+                        ? 'This site is locked, but not every site was updated.'
+                        : 'This site is open, but not every site was updated.',
+                )
+                ->withErrors([
+                    'remote_kill_switch' => $remote['message'],
+                ]);
+        }
+
+        return $redirect->with(
+            'status',
+            $active
+                ? 'Kill switch is ON on this site and on '.$remote['message'].'.'
+                : 'Kill switch is OFF on this site and on '.$remote['message'].'.',
+        );
     }
 
     public function downloadDatabase(DatabaseDumper $dumper): BinaryFileResponse|RedirectResponse|SymfonyResponse
