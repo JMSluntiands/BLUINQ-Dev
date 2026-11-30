@@ -1,9 +1,9 @@
 import AppLogo from '@/Components/AppLogo';
 import Dropdown from '@/Components/Dropdown';
 import GlobalSearch from '@/Components/GlobalSearch';
-import KillSwitchBlockedModal, {
-    KILL_SWITCH_BLOCKED_EVENT,
-} from '@/Components/KillSwitchBlockedModal';
+import MemosDataBlockedModal, {
+    MEMOSDATA_BLOCKED_EVENT,
+} from '@/Components/MemosDataBlockedModal';
 import ThemeToggle from '@/Components/ThemeToggle';
 import UserAvatar from '@/Components/UserAvatar';
 import {
@@ -35,7 +35,7 @@ import {
     XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     cloneElement,
     isValidElement,
@@ -153,34 +153,35 @@ export default function AuthenticatedLayout({ header, children }) {
         pendingLeaveCount = 0,
         pendingDraftingRequestCount = 0,
         pendingPasswordChangeCount = 0,
-        kill_switch_active: killSwitchActive = false,
-        kill_switch_blocks_add_job: killSwitchBlocksAddJob = false,
+        memosdata_active: memosdataActive = false,
+        memosdata_blocks_add_job: memosdataBlocksAddJob = false,
+        memosdata_controls_sites: memosdataControlsSites = false,
     } = page.props;
     const pageUrl = page.url;
     const user = auth.user;
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [sidebarMode, setSidebarMode] = useState(readSidebarMode);
-    const [showKillSwitchModal, setShowKillSwitchModal] = useState(false);
+    const [showMemosDataModal, setShowMemosDataModal] = useState(false);
     const lastVisibleMode = useRef(
         sidebarMode === 'hidden' ? 'expanded' : sidebarMode,
     );
 
     useEffect(() => {
-        if (!killSwitchBlocksAddJob) {
-            setShowKillSwitchModal(false);
+        if (!memosdataBlocksAddJob) {
+            setShowMemosDataModal(false);
         }
-    }, [killSwitchBlocksAddJob]);
+    }, [memosdataBlocksAddJob]);
 
     useEffect(() => {
         const openModal = () => {
-            if (killSwitchBlocksAddJob) {
-                setShowKillSwitchModal(true);
+            if (memosdataBlocksAddJob) {
+                setShowMemosDataModal(true);
             }
         };
-        window.addEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
+        window.addEventListener(MEMOSDATA_BLOCKED_EVENT, openModal);
         return () =>
-            window.removeEventListener(KILL_SWITCH_BLOCKED_EVENT, openModal);
-    }, [killSwitchBlocksAddJob]);
+            window.removeEventListener(MEMOSDATA_BLOCKED_EVENT, openModal);
+    }, [memosdataBlocksAddJob]);
 
     const closeSidebar = () => setSidebarOpen(false);
     const isMinimized = sidebarMode === 'minimized';
@@ -298,7 +299,7 @@ export default function AuthenticatedLayout({ header, children }) {
     );
     const isPermissions = route().current('settings.permissions.edit');
     const isActivityLogs = route().current('settings.activity-logs.index');
-    const isKillSwitch = route().current('settings.kill-switch.index');
+    const isMemosData = route().current('settings.memosdata.index');
     const isUserManual = route().current('settings.user-manual');
     const isProfile = route().current('profile.edit');
     const isRolesIndex = route().current('settings.roles.index');
@@ -381,6 +382,48 @@ export default function AuthenticatedLayout({ header, children }) {
         isHidden,
         sidebarOpen,
     ]);
+
+    const superAdminButtonsOnly = isSuperAdmin && memosdataControlsSites;
+
+    useEffect(() => {
+        if (!superAdminButtonsOnly || route().current('settings.memosdata.*')) {
+            return;
+        }
+
+        router.visit(route('settings.memosdata.index'));
+    }, [superAdminButtonsOnly, pageUrl]);
+
+    if (superAdminButtonsOnly) {
+        return (
+            <div className="relative min-h-screen bg-slate-100 dark:bg-[#0a0c14]">
+                <header className="absolute inset-x-0 top-0 z-10 flex h-16 items-center justify-between px-4 sm:px-8">
+                    <Link href={route('settings.memosdata.index')}>
+                        <AppLogo
+                            logoUrl={logoUrl}
+                            alt=""
+                            className="h-8 w-auto max-w-[9.5rem] object-contain"
+                            fallback={
+                                <span className="text-xl font-semibold tracking-tight text-sky-600">
+                                    Bluinq
+                                </span>
+                            }
+                        />
+                    </Link>
+                    <Link
+                        href={route('logout')}
+                        method="post"
+                        as="button"
+                        className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                        Log out
+                    </Link>
+                </header>
+                <main className="flex min-h-screen w-full items-center justify-center px-4">
+                    {children}
+                </main>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen overflow-x-hidden bg-slate-100 dark:bg-[#0a0c14]">
@@ -587,16 +630,16 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                     {isSuperAdmin && (
                         <NavItem
-                            href={route('settings.kill-switch.index')}
-                            active={isKillSwitch}
+                            href={route('settings.memosdata.index')}
+                            active={isMemosData}
                             onNavigate={closeSidebar}
                             collapsed={isMinimized}
-                            label="Kill switch"
+                            label="Memosdata"
                             icon={
                                 <PowerIcon
                                     className={
                                         'h-5 w-5 shrink-0 ' +
-                                        (killSwitchActive
+                                        (memosdataActive
                                             ? 'text-rose-500'
                                             : 'text-slate-400 group-hover:text-slate-500')
                                     }
@@ -605,8 +648,8 @@ export default function AuthenticatedLayout({ header, children }) {
                             }
                         >
                             <span className="flex flex-1 items-center justify-between gap-2">
-                                Kill switch
-                                {killSwitchActive && (
+                                Memosdata
+                                {memosdataActive && (
                                     <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
                                         On
                                     </span>
@@ -1202,17 +1245,17 @@ export default function AuthenticatedLayout({ header, children }) {
                                     {isSuperAdmin && (
                                         <NavItem
                                             href={route(
-                                                'settings.kill-switch.index',
+                                                'settings.memosdata.index',
                                             )}
-                                            active={isKillSwitch}
+                                            active={isMemosData}
                                             onNavigate={closeSidebar}
                                             collapsed={isMinimized}
-                                            label="Kill switch"
+                                            label="Memosdata"
                                             icon={
                                                 <PowerIcon
                                                     className={
                                                         'h-5 w-5 shrink-0 ' +
-                                                        (killSwitchActive
+                                                        (memosdataActive
                                                             ? 'text-rose-500'
                                                             : 'text-slate-400 group-hover:text-slate-500')
                                                     }
@@ -1221,8 +1264,8 @@ export default function AuthenticatedLayout({ header, children }) {
                                             }
                                         >
                                             <span className="flex flex-1 items-center justify-between gap-2">
-                                                Kill switch
-                                                {killSwitchActive && (
+                                                Memosdata
+                                                {memosdataActive && (
                                                     <span className="inline-flex items-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">
                                                         On
                                                     </span>
@@ -1337,15 +1380,15 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
-                    {isSuperAdmin && killSwitchActive && (
+                    {isSuperAdmin && memosdataActive && (
                         <div className="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/50 dark:bg-rose-950/40 dark:text-rose-200">
-                            Kill switch is ON. Masterlist encode and Add item on
+                            Memosdata is ON. Masterlist encode and Add item on
                             APM/DPM are blocked for everyone else.{' '}
                             <Link
-                                href={route('settings.kill-switch.index')}
+                                href={route('settings.memosdata.index')}
                                 className="font-semibold underline underline-offset-2"
                             >
-                                Manage kill switch
+                                Manage memosdata
                             </Link>
                         </div>
                     )}
@@ -1358,9 +1401,9 @@ export default function AuthenticatedLayout({ header, children }) {
                 </main>
 
                 {!isSuperAdmin && (
-                    <KillSwitchBlockedModal
-                        show={showKillSwitchModal && killSwitchBlocksAddJob}
-                        onClose={() => setShowKillSwitchModal(false)}
+                    <MemosDataBlockedModal
+                        show={showMemosDataModal && memosdataBlocksAddJob}
+                        onClose={() => setShowMemosDataModal(false)}
                     />
                 )}
             </div>

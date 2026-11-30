@@ -7,7 +7,7 @@ return [
     | Super Admin emails
     |--------------------------------------------------------------------------
     |
-    | Comma-separated list of emails that can manage the kill switch.
+    | Comma-separated list of emails that can manage the memosdata.
     | These users must also have the Administrator role.
     |
     */
@@ -18,17 +18,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Remote kill switch
+    | Remote memosdata
     |--------------------------------------------------------------------------
     |
     | The site with the button sends ON/OFF to every site listed in
-    | KILL_SWITCH_REMOTE_URL (comma-separated).
-    | Every site must share KILL_SWITCH_SECRET.
-    | Only the control site sets KILL_SWITCH_REMOTE_URL.
+    | MEMOSDATA_REMOTE_URL (comma-separated).
+    | Every site must share MEMOSDATA_SECRET.
+    | Only the control site sets MEMOSDATA_REMOTE_URL.
     |
     */
-    'kill_switch_secret' => (string) env('KILL_SWITCH_SECRET', ''),
+    'memosdata_secret' => (string) env('MEMOSDATA_SECRET', ''),
 
-    'kill_switch_remote_url' => (string) env('KILL_SWITCH_REMOTE_URL', ''),
+    'memosdata_remote_url' => (string) env('MEMOSDATA_REMOTE_URL', ''),
 
 ];

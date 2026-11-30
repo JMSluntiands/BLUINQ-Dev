@@ -9,7 +9,8 @@ use App\Services\HolidayService;
 use App\Services\LeaveEntitlementService;
 use App\Services\LeaveService;
 use App\Support\AppLogoFile;
-use App\Support\KillSwitch;
+use App\Support\MemosData;
+use App\Support\RemoteMemosData;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -87,8 +88,9 @@ class HandleInertiaRequests extends Middleware
             'pendingDraftingRequestCount' => $user?->hasPermission('job.drafting-request.review')
                 ? app(DraftingRequestReviewService::class)->pendingCount()
                 : 0,
-            'kill_switch_active' => KillSwitch::active(),
-            'kill_switch_blocks_add_job' => $user && ! $user->isSuperAdmin() && KillSwitch::active(),
+            'memosdata_active' => MemosData::active(),
+            'memosdata_blocks_add_job' => $user && ! $user->isSuperAdmin() && MemosData::active(),
+            'memosdata_controls_sites' => RemoteMemosData::configured(),
         ];
     }
 
