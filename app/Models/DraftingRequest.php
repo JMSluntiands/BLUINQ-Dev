@@ -117,8 +117,7 @@ class DraftingRequest extends Model
     }
 
     /**
-     * Status groups on job/list. Assigned, On Hold, and Query fold into WIP;
-     * custom Workflow statuses get their own section.
+     * Status groups on job/list. Assigned, On Hold, and Query fold into WIP.
      *
      * @return array<string, string>
      */
@@ -138,8 +137,8 @@ class DraftingRequest extends Model
     }
 
     /**
-     * Preferred board sections, then any Workflow status that is not folded into
-     * another section (so Paid / Completed / custom rows always appear).
+     * Tables on APM and DPM. Extra Workflow statuses stay in the row dropdown
+     * and do not add another table.
      *
      * @return array<string, string>
      */
@@ -150,9 +149,6 @@ class DraftingRequest extends Model
             self::STATUS_DRAFTING_WIP => 'Work In Progress',
             self::STATUS_FOR_CHECKING => 'For Checking',
             self::STATUS_SUBMITTED => 'Submitted',
-            self::STATUS_FOR_INVOICE => 'For Invoice',
-            self::STATUS_INVOICED => 'Invoiced',
-            self::STATUS_PAID => 'Paid',
             self::STATUS_CANCELLED => 'Cancelled',
         ];
 
@@ -160,35 +156,6 @@ class DraftingRequest extends Model
         $sections = [];
         foreach ($preferred as $code => $fallback) {
             $sections[$code] = $all[$code] ?? $fallback;
-        }
-
-        $folded = [
-            self::STATUS_NEW,
-            self::STATUS_FOR_QUOTE,
-            'for_quotes',
-            self::STATUS_ASSIGNED,
-            self::STATUS_DESIGN_WIP,
-            self::STATUS_DRAFTING_WIP,
-            self::STATUS_WIP,
-            self::STATUS_QUERY,
-            self::STATUS_ON_HOLD,
-            self::STATUS_FOR_CHECKING,
-            self::STATUS_SUBMITTED,
-            self::STATUS_QUOTE_SENT,
-            'completed_projects',
-            self::STATUS_FOR_INVOICE,
-            self::STATUS_INVOICED,
-            self::STATUS_PAID,
-            self::STATUS_CANCELLED,
-            'cancelled_jobs',
-        ];
-
-        foreach ($all as $value => $label) {
-            if (isset($sections[$value]) || in_array($value, $folded, true)) {
-                continue;
-            }
-
-            $sections[$value] = $label;
         }
 
         return $sections;
