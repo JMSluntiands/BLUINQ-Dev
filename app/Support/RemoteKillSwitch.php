@@ -56,7 +56,7 @@ class RemoteKillSwitch
     }
 
     /**
-     * @return list<array{host: string, active: ?bool, reachable: bool}>
+     * @return list<array{host: string, active: ?bool, reachable: bool, linked: bool, http_status: ?int}>
      */
     public static function statuses(): array
     {
@@ -66,6 +66,8 @@ class RemoteKillSwitch
                 'host' => $target['host'],
                 'active' => null,
                 'reachable' => false,
+                'linked' => false,
+                'http_status' => null,
             ], $targets);
         }
 
@@ -84,12 +86,14 @@ class RemoteKillSwitch
 
         return array_map(function (array $target) use ($responses): array {
             $response = $responses[$target['host']] ?? null;
-            $reachable = $response instanceof Response && $response->successful();
+            $linked = $response instanceof Response && $response->successful();
 
             return [
                 'host' => $target['host'],
-                'active' => $reachable ? (bool) $response->json('active') : null,
-                'reachable' => $reachable,
+                'active' => $linked ? (bool) $response->json('active') : null,
+                'reachable' => $linked,
+                'linked' => $linked,
+                'http_status' => $response instanceof Response ? $response->status() : null,
             ];
         }, $targets);
     }

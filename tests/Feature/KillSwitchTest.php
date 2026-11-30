@@ -353,10 +353,15 @@ class KillSwitchTest extends TestCase
                 ->component('Settings/KillSwitch/Index')
                 ->where('remotes.0.host', 'matrix.bluinq.net')
                 ->where('remotes.0.active', true)
+                ->where('remotes.0.linked', true)
+                ->where('remotes.0.http_status', 200)
                 ->where('remotes.1.host', 'dev.bluinq.net')
                 ->where('remotes.1.active', false)
+                ->where('remotes.1.linked', true)
                 ->where('remotes.2.host', 'prod.bluinq.net')
-                ->where('remotes.2.active', null));
+                ->where('remotes.2.active', null)
+                ->where('remotes.2.linked', false)
+                ->where('remotes.2.http_status', 404));
     }
 
     public function test_remote_status_endpoint_reports_local_state(): void

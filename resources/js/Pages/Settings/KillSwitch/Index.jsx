@@ -79,11 +79,26 @@ function RemoteSiteCard({ site }) {
         );
     };
 
+    const linked = site.linked === true;
+    const httpStatus = site.http_status;
+
     return (
         <div className={'rounded-2xl border p-5 shadow-sm ' + statusClass(active)}>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                {site.host}
-            </p>
+            <div className="flex items-center justify-between gap-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    {site.host}
+                </p>
+                <span
+                    className={
+                        'inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ' +
+                        (linked
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                            : 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200')
+                    }
+                >
+                    {linked ? 'Linked' : 'Not linked'}
+                </span>
+            </div>
             <p className={'mt-1 text-2xl font-bold ' + (unknown ? 'text-slate-700 dark:text-slate-200' : statusTextClass(active))}>
                 {unknown
                     ? 'Status unknown'
@@ -92,9 +107,11 @@ function RemoteSiteCard({ site }) {
                       : 'OFF — Add item open'}
             </p>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                {unknown
-                    ? 'This site did not answer. You can still send ON or OFF.'
-                    : 'Blocks Masterlist encode and Add item on this site only.'}
+                {linked
+                    ? 'Connected. Blocks Masterlist encode and Add item on this site only.'
+                    : httpStatus
+                      ? `Not connected. This site answered HTTP ${httpStatus}.`
+                      : 'Not connected. This site did not answer.'}
             </p>
             {unknown ? (
                 <div className="mt-5 flex flex-wrap gap-2">
