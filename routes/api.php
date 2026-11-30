@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ServiceEngagingController;
 use App\Http\Controllers\Api\V1\UserAccountController;
 use Illuminate\Support\Facades\Route;
 
+// Receiver for the control site. Dev, prod, and matrix must deploy this route.
 Route::get('/kill-switch', [RemoteKillSwitchController::class, 'show'])
     ->middleware('throttle:30,1')
     ->name('api.kill-switch.show');
