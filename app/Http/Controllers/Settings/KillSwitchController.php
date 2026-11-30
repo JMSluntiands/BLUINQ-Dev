@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Support\DatabaseDumper;
 use App\Support\KillSwitch;
+use App\Support\RemoteKillSwitch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,6 +24,7 @@ class KillSwitchController extends Controller
             'active' => KillSwitch::active(),
             'enabled_at' => $meta['enabled_at'],
             'database' => (string) config('database.connections.'.config('database.default').'.database'),
+            'remotes' => RemoteKillSwitch::statuses(),
         ]);
     }
 
@@ -32,7 +34,7 @@ class KillSwitchController extends Controller
 
         return redirect()
             ->route('settings.kill-switch.index')
-            ->with('status', 'Kill switch is ON. Only Administrators can use the system.');
+            ->with('status', 'This site is locked. Add item is blocked here.');
     }
 
     public function disable(): RedirectResponse
@@ -41,7 +43,25 @@ class KillSwitchController extends Controller
 
         return redirect()
             ->route('settings.kill-switch.index')
-            ->with('status', 'Kill switch is OFF. The system is open again.');
+            ->with('status', 'This site is open. Add item is available here.');
+    }
+
+    public function updateSite(Request $request, string $host): RedirectResponse
+    {
+        $request->validate([
+            'active' => ['required', 'boolean'],
+        ]);
+
+        $result = RemoteKillSwitch::pushHost($host, $request->boolean('active'));
+        $redirect = redirect()->route('settings.kill-switch.index');
+
+        if (! $result['ok']) {
+            return $redirect->withErrors([
+                'remote_kill_switch' => $result['message'],
+            ]);
+        }
+
+        return $redirect->with('status', $result['message']);
     }
 
     public function downloadDatabase(DatabaseDumper $dumper): BinaryFileResponse|RedirectResponse|SymfonyResponse

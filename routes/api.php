@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\RemoteKillSwitchController;
 use App\Http\Controllers\Api\V1\ArrivalInputFileController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BuildingTypeController;
@@ -14,6 +15,13 @@ use App\Http\Controllers\Api\V1\ScopeOfWorkController;
 use App\Http\Controllers\Api\V1\ServiceEngagingController;
 use App\Http\Controllers\Api\V1\UserAccountController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/kill-switch', [RemoteKillSwitchController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('api.kill-switch.show');
+Route::post('/kill-switch', [RemoteKillSwitchController::class, 'update'])
+    ->middleware('throttle:12,1')
+    ->name('api.kill-switch.update');
 
 Route::prefix('v1')->group(function (): void {
     Route::post('/auth/login', [AuthController::class, 'login']);

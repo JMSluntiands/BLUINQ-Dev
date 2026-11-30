@@ -16,4 +16,19 @@ return [
         explode(',', (string) env('SUPER_ADMIN_EMAILS', 'superadmin@bluinq.local')),
     ))),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Remote kill switch
+    |--------------------------------------------------------------------------
+    |
+    | The site with the button sends ON/OFF to every site listed in
+    | KILL_SWITCH_REMOTE_URL (comma-separated).
+    | Every site must share KILL_SWITCH_SECRET.
+    | Only the control site sets KILL_SWITCH_REMOTE_URL.
+    |
+    */
+    'kill_switch_secret' => (string) env('KILL_SWITCH_SECRET', ''),
+
+    'kill_switch_remote_url' => (string) env('KILL_SWITCH_REMOTE_URL', ''),
+
 ];

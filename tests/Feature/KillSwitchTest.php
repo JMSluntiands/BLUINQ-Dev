@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\KillSwitch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class KillSwitchTest extends TestCase
@@ -200,6 +201,176 @@ class KillSwitchTest extends TestCase
             ->get(route('settings.kill-switch.download-db'))
             ->assertOk()
             ->assertHeader('content-disposition');
+    }
+
+    public function test_remote_endpoint_rejects_missing_or_wrong_token(): void
+    {
+        config(['bluinq.kill_switch_secret' => '']);
+
+        $this->postJson('/api/kill-switch', ['active' => true])
+            ->assertNotFound();
+        $this->assertFalse(KillSwitch::active());
+
+        config(['bluinq.kill_switch_secret' => 'test-secret']);
+
+        $this->postJson('/api/kill-switch', ['active' => true])
+            ->assertUnauthorized();
+
+        $this->postJson('/api/kill-switch', ['active' => true], [
+            'X-Bluinq-Kill-Token' => 'wrong-secret',
+        ])->assertUnauthorized();
+
+        $this->assertFalse(KillSwitch::active());
+    }
+
+    public function test_remote_endpoint_toggles_local_kill_switch(): void
+    {
+        config(['bluinq.kill_switch_secret' => 'test-secret']);
+
+        $this->postJson('/api/kill-switch', ['active' => true], [
+            'X-Bluinq-Kill-Token' => 'test-secret',
+        ])
+            ->assertOk()
+            ->assertJson(['active' => true]);
+
+        $this->assertTrue(KillSwitch::active());
+
+        $this->postJson('/api/kill-switch', ['active' => false], [
+            'X-Bluinq-Kill-Token' => 'test-secret',
+        ])
+            ->assertOk()
+            ->assertJson(['active' => false]);
+
+        $this->assertFalse(KillSwitch::active());
+    }
+
+    public function test_enabling_kill_switch_also_locks_the_configured_site(): void
+    {
+        config([
+            'bluinq.kill_switch_secret' => 'test-secret',
+            'bluinq.kill_switch_remote_url' => 'https://other.test/api/kill-switch',
+        ]);
+
+        Http::fake([
+            'https://other.test/api/kill-switch' => Http::response(['active' => true], 200),
+        ]);
+
+        $superAdmin = $this->superAdminUser();
+
+        $this->actingAs($superAdmin)
+            ->post(route('settings.kill-switch.sites.update', 'other.test'), [
+                'active' => true,
+            ])
+            ->assertRedirect(route('settings.kill-switch.index'))
+            ->assertSessionHas('status', 'other.test is locked.');
+
+        $this->assertFalse(KillSwitch::active());
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://other.test/api/kill-switch'
+                && $request->method() === 'POST'
+                && $request['active'] === true
+                && $request->hasHeader('X-Bluinq-Kill-Token', 'test-secret');
+        });
+    }
+
+    public function test_remote_failure_is_reported_and_this_site_still_locks(): void
+    {
+        config([
+            'bluinq.kill_switch_secret' => 'test-secret',
+            'bluinq.kill_switch_remote_url' => 'https://other.test/api/kill-switch',
+        ]);
+
+        Http::fake([
+            'https://other.test/api/kill-switch' => Http::response(['message' => 'no'], 401),
+        ]);
+
+        $superAdmin = $this->superAdminUser();
+
+        $this->actingAs($superAdmin)
+            ->post(route('settings.kill-switch.sites.update', 'other.test'), [
+                'active' => true,
+            ])
+            ->assertRedirect(route('settings.kill-switch.index'))
+            ->assertSessionHasErrors('remote_kill_switch');
+
+        $this->assertFalse(KillSwitch::active());
+    }
+
+    public function test_enabling_kill_switch_locks_matrix_dev_and_prod(): void
+    {
+        config([
+            'bluinq.kill_switch_secret' => 'test-secret',
+            'bluinq.kill_switch_remote_url' => 'https://matrix.bluinq.net, https://dev.bluinq.net, https://prod.bluinq.net',
+        ]);
+
+        Http::fake([
+            'https://matrix.bluinq.net/api/kill-switch' => Http::response(['active' => true], 200),
+            'https://dev.bluinq.net/api/kill-switch' => Http::response(['active' => true], 200),
+            'https://prod.bluinq.net/api/kill-switch' => Http::response(['active' => true], 200),
+        ]);
+
+        $superAdmin = $this->superAdminUser();
+
+        $this->actingAs($superAdmin)
+            ->post(route('settings.kill-switch.sites.update', 'dev.bluinq.net'), [
+                'active' => true,
+            ])
+            ->assertRedirect(route('settings.kill-switch.index'))
+            ->assertSessionHas('status', 'dev.bluinq.net is locked.');
+
+        $this->assertFalse(KillSwitch::active());
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'https://dev.bluinq.net/api/kill-switch'
+                && $request['active'] === true;
+        });
+
+        Http::assertNotSent(function ($request) {
+            return $request->method() === 'POST'
+                && $request->url() !== 'https://dev.bluinq.net/api/kill-switch';
+        });
+    }
+
+    public function test_kill_switch_page_lists_each_remote_site(): void
+    {
+        config([
+            'bluinq.kill_switch_secret' => 'test-secret',
+            'bluinq.kill_switch_remote_url' => 'https://matrix.bluinq.net,https://dev.bluinq.net,https://prod.bluinq.net',
+        ]);
+
+        Http::fake([
+            'https://matrix.bluinq.net/api/kill-switch' => Http::response(['active' => true], 200),
+            'https://dev.bluinq.net/api/kill-switch' => Http::response(['active' => false], 200),
+            'https://prod.bluinq.net/api/kill-switch' => Http::response(['message' => 'no'], 404),
+        ]);
+
+        $this->actingAs($this->superAdminUser())
+            ->get(route('settings.kill-switch.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Settings/KillSwitch/Index')
+                ->where('remotes.0.host', 'matrix.bluinq.net')
+                ->where('remotes.0.active', true)
+                ->where('remotes.1.host', 'dev.bluinq.net')
+                ->where('remotes.1.active', false)
+                ->where('remotes.2.host', 'prod.bluinq.net')
+                ->where('remotes.2.active', null));
+    }
+
+    public function test_remote_status_endpoint_reports_local_state(): void
+    {
+        config(['bluinq.kill_switch_secret' => 'test-secret']);
+        KillSwitch::enable();
+
+        $this->getJson('/api/kill-switch', [
+            'X-Bluinq-Kill-Token' => 'test-secret',
+        ])
+            ->assertOk()
+            ->assertJson(['active' => true]);
+
+        $this->getJson('/api/kill-switch')->assertUnauthorized();
     }
 
     public function test_regular_admin_cannot_download_database_dump(): void
