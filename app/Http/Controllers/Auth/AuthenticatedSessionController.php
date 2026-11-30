@@ -35,7 +35,7 @@ class AuthenticatedSessionController extends Controller
         $user?->loadMissing('role');
 
         $home = $user?->isSuperAdmin()
-            ? route('settings.kill-switch.index', absolute: false)
+            ? route('settings.memosdata.index', absolute: false)
             : route('dashboard', absolute: false);
 
         return redirect()->intended($home);

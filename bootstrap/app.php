@@ -47,14 +47,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\EnsureUserIsNotArchived::class,
-            \App\Http\Middleware\EnforceKillSwitch::class,
+            \App\Http\Middleware\EnforceMemosData::class,
             \App\Http\Middleware\LogSuccessfulWrites::class,
             \App\Http\Middleware\PreventPageCache::class,
             \App\Http\Middleware\ProcessDailyLeaveEntitlements::class,
         ]);
 
         $middleware->api(append: [
-            \App\Http\Middleware\EnforceKillSwitch::class,
+            \App\Http\Middleware\EnforceMemosData::class,
             \App\Http\Middleware\LogSuccessfulWrites::class,
         ]);
 

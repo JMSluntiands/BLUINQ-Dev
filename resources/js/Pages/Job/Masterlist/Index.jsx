@@ -1,6 +1,6 @@
 import JobBoardGrid from '@/Components/JobBoard/JobBoardGrid';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
-import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
+import { openMemosDataBlockedModal } from '@/Components/MemosDataBlockedModal';
 import Pagination from '@/Components/Pagination';
 import TableSearchToolbar from '@/Components/TableSearchToolbar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -51,7 +51,7 @@ const FLASH_MESSAGES = {
 };
 
 export default function Index({ draftingRequests, filters = {} }) {
-    const { kill_switch_blocks_add_job: blocksAddJob = false } =
+    const { memosdata_blocks_add_job: blocksAddJob = false } =
         usePage().props;
     const rows = draftingRequests?.data ?? [];
     const [liveSearch, setLiveSearch] = useState('');
@@ -126,7 +126,7 @@ export default function Index({ draftingRequests, filters = {} }) {
                         <button
                             type="button"
                             title="Please contact admin to activate."
-                            onClick={() => openKillSwitchBlockedModal()}
+                            onClick={() => openMemosDataBlockedModal()}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white opacity-60 shadow-sm"
                         >
                             <PlusIcon className="h-4 w-4" aria-hidden />
@@ -185,7 +185,7 @@ export default function Index({ draftingRequests, filters = {} }) {
                                     className={iconBtn + ' opacity-50'}
                                     title="Please contact admin to activate."
                                     aria-label={`Duplicate ${job.job_no}`}
-                                    onClick={() => openKillSwitchBlockedModal()}
+                                    onClick={() => openMemosDataBlockedModal()}
                                 >
                                     <DocumentDuplicateIcon className="h-4 w-4" />
                                 </button>

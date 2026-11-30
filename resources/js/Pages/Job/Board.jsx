@@ -2,7 +2,7 @@ import JobBoardGrid from '@/Components/JobBoard/JobBoardGrid';
 import JobBoardPendingRequests from '@/Components/JobBoard/JobBoardPendingRequests';
 import DraftingRevisionAddModal from '@/Components/Drafting/DraftingRevisionAddModal';
 import FlashNoticeModal from '@/Components/FlashNoticeModal';
-import { openKillSwitchBlockedModal } from '@/Components/KillSwitchBlockedModal';
+import { openMemosDataBlockedModal } from '@/Components/MemosDataBlockedModal';
 import Pagination from '@/Components/Pagination';
 import TableSearchToolbar from '@/Components/TableSearchToolbar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -35,7 +35,7 @@ export default function JobBoard({
 }) {
     const page = usePage();
     const revisionCode = page.props.flash?.revision_code ?? null;
-    const blocksAddJob = Boolean(page.props.kill_switch_blocks_add_job);
+    const blocksAddJob = Boolean(page.props.memosdata_blocks_add_job);
     const canOpenAddFromMasterlist =
         showAddFromMasterlist && canForwardFromMasterlist;
 
@@ -242,7 +242,7 @@ export default function JobBoard({
                             }
                             onClick={() => {
                                 if (blocksAddJob) {
-                                    openKillSwitchBlockedModal();
+                                    openMemosDataBlockedModal();
                                     return;
                                 }
                                 setShowAddModal(true);
