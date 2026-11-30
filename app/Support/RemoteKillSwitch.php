@@ -99,6 +99,58 @@ class RemoteKillSwitch
     }
 
     /**
+     * Send the same on/off state to every other site.
+     *
+     * @return array{ok: bool, skipped: bool, message: string}
+     */
+    public static function pushAll(bool $active): array
+    {
+        $ownHost = self::ownHost();
+        $targets = array_values(array_filter(
+            self::targets(),
+            fn (array $target): bool => strcasecmp($target['host'], $ownHost) !== 0,
+        ));
+
+        if ($targets === []) {
+            return [
+                'ok' => true,
+                'skipped' => true,
+                'message' => '',
+            ];
+        }
+
+        if (self::secret() === '') {
+            return [
+                'ok' => false,
+                'skipped' => false,
+                'message' => 'KILL_SWITCH_SECRET is empty.',
+            ];
+        }
+
+        $failures = [];
+        foreach ($targets as $target) {
+            $failure = self::pushOne($target['url'], $active);
+            if ($failure !== null) {
+                $failures[] = $failure;
+            }
+        }
+
+        if ($failures !== []) {
+            return [
+                'ok' => false,
+                'skipped' => false,
+                'message' => implode(' ', $failures),
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'skipped' => false,
+            'message' => self::joinHosts(array_column($targets, 'host')),
+        ];
+    }
+
+    /**
      * @return array{ok: bool, message: string}
      */
     public static function pushHost(string $host, bool $active): array
@@ -175,6 +227,36 @@ class RemoteKillSwitch
         }
 
         return null;
+    }
+
+    private static function ownHost(): string
+    {
+        $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        return is_string($host) ? strtolower($host) : '';
+    }
+
+    /**
+     * @param  list<string>  $hosts
+     */
+    private static function joinHosts(array $hosts): string
+    {
+        $count = count($hosts);
+        if ($count === 0) {
+            return '';
+        }
+
+        if ($count === 1) {
+            return $hosts[0];
+        }
+
+        if ($count === 2) {
+            return $hosts[0].' and '.$hosts[1];
+        }
+
+        $last = array_pop($hosts);
+
+        return implode(', ', $hosts).', and '.$last;
     }
 
     private static function labelForUrl(string $url): string

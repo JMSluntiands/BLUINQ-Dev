@@ -108,7 +108,7 @@ function RemoteSiteCard({ site }) {
             </p>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                 {linked
-                    ? 'Connected. Blocks Masterlist encode and Add item on this site only.'
+                    ? 'Connected. ON or OFF here is applied to every site.'
                     : httpStatus
                       ? `Not connected. This site answered HTTP ${httpStatus}.`
                       : 'Not connected. This site did not answer.'}
@@ -243,7 +243,7 @@ export default function KillSwitchIndex({
                         {active ? 'ON — Add item blocked' : 'OFF — Add item open'}
                     </p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                        Blocks Masterlist encode and Add item on this site only.
+                        ON or OFF here is applied to every connected site.
                     </p>
                     {active && enabled_at && (
                         <p className="mt-2 text-xs text-rose-700/80 dark:text-rose-300/80">
