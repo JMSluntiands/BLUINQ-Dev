@@ -1,9 +1,10 @@
 import DateRangePicker from '@/Components/DateRangePicker';
+import Modal from '@/Components/Modal';
 import UserAvatar from '@/Components/UserAvatar';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { philippineNow } from '@/utils/philippineTime';
 import { Head, router } from '@inertiajs/react';
-import { FunnelIcon, TrophyIcon } from '@heroicons/react/24/outline';
+import { FunnelIcon, TrophyIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useEffect, useMemo, useState } from 'react';
 
 function formatPoints(value) {
@@ -68,7 +69,95 @@ function RankBadge({ rank }) {
     );
 }
 
-function PodiumCard({ row, topPoints }) {
+function PointsDetailModal({ row, onClose }) {
+    const items = row?.items ?? [];
+
+    return (
+        <Modal show={row !== null} maxWidth="2xl" onClose={onClose}>
+            {row && (
+                <div className="p-6">
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="flex min-w-0 items-center gap-3">
+                            <UserAvatar
+                                user={row}
+                                className="h-11 w-11 text-xs"
+                            />
+                            <div className="min-w-0">
+                                <p className="truncate text-lg font-semibold text-[#323338] dark:text-white">
+                                    {row.name}
+                                </p>
+                                <p className="text-sm text-[#676879] dark:text-slate-400">
+                                    Rank {row.rank} · {formatPoints(row.points)}{' '}
+                                    pts ·{' '}
+                                    {row.revisions === 1
+                                        ? '1 revision'
+                                        : `${row.revisions} revisions`}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            aria-label="Close"
+                        >
+                            <XMarkIcon className="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <div className="mt-5 overflow-x-auto rounded-xl border border-[#e6e9ef] dark:border-[#2f3347]">
+                        <table className="min-w-full text-left text-sm">
+                            <thead className="bg-[#f7f9fc] text-xs uppercase tracking-wide text-[#676879] dark:bg-[#151622] dark:text-slate-400">
+                                <tr>
+                                    <th className="px-3 py-2 font-medium">
+                                        Date Out
+                                    </th>
+                                    <th className="px-3 py-2 font-medium">
+                                        Job
+                                    </th>
+                                    <th className="px-3 py-2 font-medium">
+                                        Type
+                                    </th>
+                                    <th className="px-3 py-2 text-right font-medium">
+                                        Points
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eef1f6] dark:divide-[#2f3347]">
+                                {items.map((item, index) => (
+                                    <tr key={`${item.code}-${item.date_out}-${index}`}>
+                                        <td className="whitespace-nowrap px-3 py-2.5 text-[#323338] dark:text-slate-100">
+                                            {item.date_out_label}
+                                        </td>
+                                        <td className="px-3 py-2.5">
+                                            <p className="font-medium text-[#323338] dark:text-slate-100">
+                                                {item.job_no}
+                                            </p>
+                                            <p className="text-xs text-[#676879] dark:text-slate-400">
+                                                {item.code}
+                                                {item.job && item.job !== '—'
+                                                    ? ` · ${item.job}`
+                                                    : ''}
+                                            </p>
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2.5 text-[#40506b] dark:text-slate-300">
+                                            {item.type}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-[#0073ea] dark:text-sky-400">
+                                            {formatPoints(item.points)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+        </Modal>
+    );
+}
+
+function PodiumCard({ row, topPoints, onOpen }) {
     const tone = podiumTone(row.rank);
     const width =
         topPoints > 0
@@ -76,9 +165,11 @@ function PodiumCard({ row, topPoints }) {
             : 0;
 
     return (
-        <div
+        <button
+            type="button"
+            onClick={() => onOpen(row)}
             className={
-                'rounded-2xl border p-5 shadow-sm ' +
+                'rounded-2xl border p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ' +
                 tone.shell +
                 ' ' +
                 tone.order
@@ -124,7 +215,7 @@ function PodiumCard({ row, topPoints }) {
                     />
                 </div>
             </div>
-        </div>
+        </button>
     );
 }
 
@@ -173,6 +264,7 @@ export default function Ranking({ ranking = null }) {
     const topPoints = rows[0]?.points ?? 0;
     const podium = useMemo(() => rows.slice(0, 3), [rows]);
     const rest = useMemo(() => rows.slice(3), [rows]);
+    const [selected, setSelected] = useState(null);
 
     return (
         <AuthenticatedLayout
@@ -246,6 +338,7 @@ export default function Ranking({ ranking = null }) {
                                     key={row.user_id}
                                     row={row}
                                     topPoints={topPoints}
+                                    onOpen={setSelected}
                                 />
                             ))}
                         </div>
@@ -278,10 +371,12 @@ export default function Ranking({ ranking = null }) {
                                     const isPodium = row.rank <= 3;
 
                                     return (
-                                        <li
-                                            key={row.user_id}
+                                        <li key={row.user_id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelected(row)}
                                             className={
-                                                'px-4 py-3.5 transition hover:bg-[#f7f9fc] dark:hover:bg-[#151622]/ ' +
+                                                'w-full px-4 py-3.5 text-left transition hover:bg-[#f7f9fc] dark:hover:bg-[#151622] ' +
                                                 (isPodium && rest.length > 0
                                                     ? 'bg-[#fbfcfe] dark:bg-[#17182a]'
                                                     : '')
@@ -344,6 +439,7 @@ export default function Ranking({ ranking = null }) {
                                                     ))}
                                                 </div>
                                             </div>
+                                        </button>
                                         </li>
                                     );
                                 })}
@@ -352,6 +448,11 @@ export default function Ranking({ ranking = null }) {
                     </>
                 )}
             </div>
+
+            <PointsDetailModal
+                row={selected}
+                onClose={() => setSelected(null)}
+            />
         </AuthenticatedLayout>
     );
 }
