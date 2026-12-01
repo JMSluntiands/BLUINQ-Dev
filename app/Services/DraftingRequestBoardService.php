@@ -669,9 +669,10 @@ class DraftingRequestBoardService
     }
 
     /**
-     * Rank drafters by Scoring Rules points for revisions in a date range.
-     * A revision counts only when its Date Out (submitted_date) falls in the range.
-     * Defaults to the current calendar month when no dates are provided.
+     * Rank drafters by Scoring Rules points for every revision in a date range.
+     * A revision counts when it has a drafter and its Date Out falls in the range.
+     * Date Out is the revision submitted_date. When the latest revision has none,
+     * the job Date Out is used. Defaults to the current calendar month.
      *
      * @return array{
      *     from: string,
@@ -732,11 +733,24 @@ class DraftingRequestBoardService
             $revisions = DraftingRequestRevision::query()
                 ->with([
                     'drafter:id,name,initials,profile_image,updated_at',
-                    'draftingRequest:id,site_address,lead_number,requested_at,created_at',
+                    'draftingRequest:id,site_address,lead_number,requested_at,created_at,date_out',
                 ])
                 ->whereIn('drafting_request_id', $requestIds)
                 ->whereNotNull('drafter_user_id')
-                ->whereBetween('submitted_date', $range)
+                ->where(function (Builder $query) use ($range) {
+                    $query->whereBetween('submitted_date', $range)
+                        ->orWhere(function (Builder $query) use ($range) {
+                            $query->whereNull('submitted_date')
+                                ->whereIn('id', function ($sub) {
+                                    $sub->selectRaw('MAX(id)')
+                                        ->from('drafting_request_revisions')
+                                        ->groupBy('drafting_request_id');
+                                })
+                                ->whereHas('draftingRequest', function (Builder $job) use ($range) {
+                                    $job->whereBetween('date_out', $range);
+                                });
+                        });
+                })
                 ->orderBy('submitted_date')
                 ->orderBy('id')
                 ->get();
@@ -763,6 +777,7 @@ class DraftingRequestBoardService
 
                 $job = $revision->draftingRequest;
                 $jobLabel = trim((string) ($job?->site_address ?? ''));
+                $dateOut = $revision->submitted_date ?? $job?->date_out;
 
                 $buckets[$userId]['points'] += $points;
                 $buckets[$userId]['revisions']++;
@@ -773,8 +788,8 @@ class DraftingRequestBoardService
                     'job_no' => $job?->jobNumber() ?? '—',
                     'type' => $type,
                     'points' => $points,
-                    'date_out' => $revision->submitted_date?->format('Y-m-d'),
-                    'date_out_label' => $revision->submitted_date?->format('M j, Y') ?? '—',
+                    'date_out' => $dateOut?->format('Y-m-d'),
+                    'date_out_label' => $dateOut?->format('M j, Y') ?? '—',
                 ];
             }
         }
@@ -800,6 +815,11 @@ class DraftingRequestBoardService
             $user = $bucket['user'];
             $breakdown = $bucket['breakdown'];
             ksort($breakdown);
+            $items = $bucket['items'];
+            usort($items, function (array $left, array $right): int {
+                return [($left['date_out'] ?? ''), $left['code']]
+                    <=> [($right['date_out'] ?? ''), $right['code']];
+            });
 
             $ranking[] = [
                 'rank' => $rank,
@@ -810,7 +830,7 @@ class DraftingRequestBoardService
                 'points' => (int) $bucket['points'],
                 'revisions' => (int) $bucket['revisions'],
                 'breakdown' => $breakdown,
-                'items' => $bucket['items'],
+                'items' => $items,
             ];
             $rank++;
         }
