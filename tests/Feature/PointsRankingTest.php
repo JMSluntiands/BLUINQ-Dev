@@ -71,8 +71,22 @@ class PointsRankingTest extends TestCase
             'user_id' => $admin->id,
             'code' => $job->jobNumber().'-99',
             'log_date' => '2026-11-15',
-            'submitted_date' => '2026-10-15',
+            'submitted_date' => null,
             'category' => 'WD',
+            'status' => DraftingRequest::STATUS_NEW,
+            'drafter_user_id' => $top->id,
+            'drafting_hours' => 1,
+        ]);
+
+        $job->forceFill(['date_out' => '2026-11-12'])->save();
+
+        DraftingRequestRevision::query()->create([
+            'drafting_request_id' => $job->id,
+            'user_id' => $admin->id,
+            'code' => $job->jobNumber().'-08',
+            'log_date' => '2026-11-01',
+            'submitted_date' => null,
+            'category' => 'FX',
             'status' => DraftingRequest::STATUS_NEW,
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
@@ -86,8 +100,21 @@ class PointsRankingTest extends TestCase
         $this->assertSame('Nov 1, 2026 – Nov 30, 2026', $payload['label']);
         $this->assertCount(2, $payload['ranking']);
         $this->assertSame($top->id, $payload['ranking'][0]['user_id']);
-        $this->assertSame(13, $payload['ranking'][0]['points']); // 10 + 1 + 2(OTHER)
-        $this->assertSame(3, $payload['ranking'][0]['revisions']);
+        $this->assertSame(14, $payload['ranking'][0]['points']); // 10 + 1 + 2(OTHER) + job Date Out FX
+        $this->assertSame(4, $payload['ranking'][0]['revisions']);
+        $this->assertSame([
+            ['type' => 'WD', 'points' => 10, 'date_out' => '2026-11-05'],
+            ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-06'],
+            ['type' => 'OTHER', 'points' => 2, 'date_out' => '2026-11-08'],
+            ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-12'],
+        ], array_map(
+            fn (array $item) => [
+                'type' => $item['type'],
+                'points' => $item['points'],
+                'date_out' => $item['date_out'],
+            ],
+            $payload['ranking'][0]['items'],
+        ));
         $this->assertSame($second->id, $payload['ranking'][1]['user_id']);
         $this->assertSame(1, $payload['ranking'][1]['points']); // first token FX
     }
