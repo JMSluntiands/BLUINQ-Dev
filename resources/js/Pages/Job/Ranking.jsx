@@ -69,8 +69,21 @@ function RankBadge({ rank }) {
     );
 }
 
+const DETAIL_PAGE_SIZE = 10;
+
 function PointsDetailModal({ row, onClose }) {
     const items = row?.items ?? [];
+    const [page, setPage] = useState(1);
+    const pageCount = Math.max(1, Math.ceil(items.length / DETAIL_PAGE_SIZE));
+    const currentPage = Math.min(page, pageCount);
+    const start = (currentPage - 1) * DETAIL_PAGE_SIZE;
+    const visible = items.slice(start, start + DETAIL_PAGE_SIZE);
+    const from = items.length === 0 ? 0 : start + 1;
+    const to = start + visible.length;
+
+    useEffect(() => {
+        setPage(1);
+    }, [row]);
 
     return (
         <Modal show={row !== null} maxWidth="2xl" onClose={onClose}>
@@ -105,9 +118,9 @@ function PointsDetailModal({ row, onClose }) {
                         </button>
                     </div>
 
-                    <div className="mt-5 overflow-x-auto rounded-xl border border-[#e6e9ef] dark:border-[#2f3347]">
+                    <div className="mt-5 max-h-[min(22rem,calc(100vh-18rem))] overflow-auto rounded-xl border border-[#e6e9ef] dark:border-[#2f3347]">
                         <table className="min-w-full text-left text-sm">
-                            <thead className="bg-[#f7f9fc] text-xs uppercase tracking-wide text-[#676879] dark:bg-[#151622] dark:text-slate-400">
+                            <thead className="sticky top-0 bg-[#f7f9fc] text-xs uppercase tracking-wide text-[#676879] dark:bg-[#151622] dark:text-slate-400">
                                 <tr>
                                     <th className="px-3 py-2 font-medium">
                                         Date Out
@@ -124,8 +137,8 @@ function PointsDetailModal({ row, onClose }) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#eef1f6] dark:divide-[#2f3347]">
-                                {items.map((item, index) => (
-                                    <tr key={`${item.code}-${item.date_out}-${index}`}>
+                                {visible.map((item, index) => (
+                                    <tr key={`${item.code}-${item.date_out}-${start + index}`}>
                                         <td className="whitespace-nowrap px-3 py-2.5 text-[#323338] dark:text-slate-100">
                                             {item.date_out_label}
                                         </td>
@@ -151,6 +164,76 @@ function PointsDetailModal({ row, onClose }) {
                             </tbody>
                         </table>
                     </div>
+
+                    {items.length > DETAIL_PAGE_SIZE && (
+                        <nav
+                            className="mt-3 flex flex-col gap-2"
+                            aria-label="Point details pagination"
+                        >
+                            <p className="whitespace-nowrap text-sm text-[#676879] dark:text-slate-400">
+                                Showing{' '}
+                                <span className="font-semibold text-[#323338] dark:text-white">
+                                    {from}
+                                </span>
+                                {' to '}
+                                <span className="font-semibold text-[#323338] dark:text-white">
+                                    {to}
+                                </span>
+                                {' of '}
+                                <span className="font-semibold text-[#323338] dark:text-white">
+                                    {items.length}
+                                </span>
+                            </p>
+                            <div className="flex flex-wrap items-center justify-end gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage((value) => Math.max(1, value - 1))
+                                    }
+                                    disabled={currentPage === 1}
+                                    className="inline-flex min-h-[2.25rem] items-center justify-center rounded-lg border border-[#e6e9ef] px-3 py-1 text-sm text-[#323338] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2f3347] dark:text-slate-100"
+                                >
+                                    Previous
+                                </button>
+                                {Array.from({ length: pageCount }, (_, index) => {
+                                    const number = index + 1;
+
+                                    return (
+                                        <button
+                                            key={number}
+                                            type="button"
+                                            onClick={() => setPage(number)}
+                                            aria-current={
+                                                number === currentPage
+                                                    ? 'page'
+                                                    : undefined
+                                            }
+                                            className={
+                                                'inline-flex min-h-[2.25rem] min-w-[2.25rem] items-center justify-center rounded-lg px-2 py-1 text-sm ' +
+                                                (number === currentPage
+                                                    ? 'bg-[#0073ea] font-semibold text-white'
+                                                    : 'border border-[#e6e9ef] text-[#323338] dark:border-[#2f3347] dark:text-slate-100')
+                                            }
+                                        >
+                                            {number}
+                                        </button>
+                                    );
+                                })}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage((value) =>
+                                            Math.min(pageCount, value + 1),
+                                        )
+                                    }
+                                    disabled={currentPage === pageCount}
+                                    className="inline-flex min-h-[2.25rem] items-center justify-center rounded-lg border border-[#e6e9ef] px-3 py-1 text-sm text-[#323338] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2f3347] dark:text-slate-100"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </nav>
+                    )}
                 </div>
             )}
         </Modal>
