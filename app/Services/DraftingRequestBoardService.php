@@ -670,6 +670,7 @@ class DraftingRequestBoardService
 
     /**
      * Rank drafters by Scoring Rules points for revisions in a date range.
+     * A revision counts only when its Date Out (submitted_date) falls in the range.
      * Defaults to the current calendar month when no dates are provided.
      *
      * @return array{
@@ -723,10 +724,7 @@ class DraftingRequestBoardService
                 ->with('drafter:id,name,initials,profile_image,updated_at')
                 ->whereIn('drafting_request_id', $requestIds)
                 ->whereNotNull('drafter_user_id')
-                ->where(function (Builder $query) use ($range) {
-                    $query->whereBetween('log_date', $range)
-                        ->orWhereBetween('submitted_date', $range);
-                })
+                ->whereBetween('submitted_date', $range)
                 ->orderBy('log_date')
                 ->orderBy('id')
                 ->get();

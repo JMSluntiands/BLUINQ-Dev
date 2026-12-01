@@ -28,14 +28,50 @@ class MemosDataController extends Controller
         ]);
     }
 
+    public function update(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'active' => ['required', 'boolean'],
+        ]);
+
+        $active = $request->boolean('active');
+        $remote = RemoteMemosData::pushAll($active);
+        $redirect = redirect()->route('settings.memosdata.index');
+
+        if ($remote['skipped']) {
+            return $redirect->withErrors([
+                'remote_memosdata' => 'No sites are listed in MEMOSDATA_REMOTE_URL.',
+            ]);
+        }
+
+        if (! $remote['ok']) {
+            return $redirect->withErrors([
+                'remote_memosdata' => $remote['message'],
+            ]);
+        }
+
+        return $redirect->with(
+            'status',
+            $active ? 'Bluinq.net is locked.' : 'Bluinq.net is open again.',
+        );
+    }
+
     public function enable(Request $request): RedirectResponse
     {
-        return $this->syncEverywhere($request, true);
+        MemosData::enable($request->user()?->id);
+
+        return redirect()
+            ->route('settings.memosdata.index')
+            ->with('status', 'This site is locked. Add item is blocked here.');
     }
 
     public function disable(Request $request): RedirectResponse
     {
-        return $this->syncEverywhere($request, false);
+        MemosData::disable();
+
+        return redirect()
+            ->route('settings.memosdata.index')
+            ->with('status', 'This site is open. Add item is available here.');
     }
 
     public function updateSite(Request $request, string $host): RedirectResponse
@@ -44,6 +80,7 @@ class MemosDataController extends Controller
             'active' => ['required', 'boolean'],
         ]);
 
+        $active = $request->boolean('active');
         $known = false;
         foreach (RemoteMemosData::targets() as $target) {
             if (strcasecmp($target['host'], $host) === 0) {
@@ -60,48 +97,29 @@ class MemosDataController extends Controller
                 ]);
         }
 
-        return $this->syncEverywhere($request, $request->boolean('active'));
-    }
+        $ownHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (is_string($ownHost) && strcasecmp($ownHost, $host) === 0) {
+            if ($active) {
+                MemosData::enable($request->user()?->id);
+            } else {
+                MemosData::disable();
+            }
 
-    private function syncEverywhere(Request $request, bool $active): RedirectResponse
-    {
-        if ($active) {
-            MemosData::enable($request->user()?->id);
-        } else {
-            MemosData::disable();
+            return redirect()
+                ->route('settings.memosdata.index')
+                ->with('status', $active ? $host.' is locked.' : $host.' is open again.');
         }
 
-        $remote = RemoteMemosData::pushAll($active);
+        $remote = RemoteMemosData::pushHost($host, $active);
         $redirect = redirect()->route('settings.memosdata.index');
 
-        if ($remote['skipped']) {
-            return $redirect->with(
-                'status',
-                $active
-                    ? 'This site is locked. Add item is blocked here.'
-                    : 'This site is open. Add item is available here.',
-            );
-        }
-
         if (! $remote['ok']) {
-            return $redirect
-                ->with(
-                    'status',
-                    $active
-                        ? 'This site is locked, but not every site was updated.'
-                        : 'This site is open, but not every site was updated.',
-                )
-                ->withErrors([
-                    'remote_memosdata' => $remote['message'],
-                ]);
+            return $redirect->withErrors([
+                'remote_memosdata' => $remote['message'],
+            ]);
         }
 
-        return $redirect->with(
-            'status',
-            $active
-                ? 'Memosdata is ON on this site and on '.$remote['message'].'.'
-                : 'Memosdata is OFF on this site and on '.$remote['message'].'.',
-        );
+        return $redirect->with('status', $remote['message']);
     }
 
     public function downloadDatabase(DatabaseDumper $dumper): BinaryFileResponse|RedirectResponse|SymfonyResponse
