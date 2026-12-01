@@ -52,18 +52,31 @@ class PointsRankingTest extends TestCase
             [$second->id, 'FX, VO', '2026-11-07'],
             [$top->id, 'UNKNOWN', '2026-11-08'],
             [$top->id, 'WD', '2026-10-01'],
-        ] as $i => [$drafterId, $code, $logDate]) {
+        ] as $i => [$drafterId, $code, $dateOut]) {
             DraftingRequestRevision::query()->create([
                 'drafting_request_id' => $job->id,
                 'user_id' => $admin->id,
                 'code' => $job->jobNumber().'-0'.($i + 1),
-                'log_date' => $logDate,
+                'log_date' => '2026-01-01',
+                'submitted_date' => $dateOut,
                 'category' => $code,
                 'status' => DraftingRequest::STATUS_NEW,
                 'drafter_user_id' => $drafterId,
                 'drafting_hours' => 1,
             ]);
         }
+
+        DraftingRequestRevision::query()->create([
+            'drafting_request_id' => $job->id,
+            'user_id' => $admin->id,
+            'code' => $job->jobNumber().'-99',
+            'log_date' => '2026-11-15',
+            'submitted_date' => '2026-10-15',
+            'category' => 'WD',
+            'status' => DraftingRequest::STATUS_NEW,
+            'drafter_user_id' => $top->id,
+            'drafting_hours' => 1,
+        ]);
 
         $payload = app(DraftingRequestBoardService::class)
             ->pointsRankingPayload('2026-11-01', '2026-11-30');
