@@ -196,8 +196,7 @@ export default function Ranking({ ranking = null }) {
                             {rangeLabel}
                         </p>
                         <p className="text-xs text-[#676879] dark:text-slate-400">
-                            Defaults to this month. Pick a start and end date in
-                            one field.
+                            Defaults to this month. Revisions count by Date Out.
                         </p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[22rem] sm:flex-row sm:items-center">

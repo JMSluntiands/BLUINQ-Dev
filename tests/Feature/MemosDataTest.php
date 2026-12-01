@@ -262,9 +262,9 @@ class MemosDataTest extends TestCase
                 'active' => true,
             ])
             ->assertRedirect(route('settings.memosdata.index'))
-            ->assertSessionHas('status', 'Memosdata is ON on this site and on other.test.');
+            ->assertSessionHas('status', 'other.test is locked.');
 
-        $this->assertTrue(MemosData::active());
+        $this->assertFalse(MemosData::active());
 
         Http::assertSent(function ($request) {
             return $request->url() === 'https://other.test/api/memosdata'
@@ -294,10 +294,46 @@ class MemosDataTest extends TestCase
             ->assertRedirect(route('settings.memosdata.index'))
             ->assertSessionHasErrors('remote_memosdata');
 
-        $this->assertTrue(MemosData::active());
+        $this->assertFalse(MemosData::active());
     }
 
-    public function test_enabling_memosdata_locks_matrix_dev_and_prod(): void
+    public function test_bluinq_button_locks_matrix_dev_and_prod_together(): void
+    {
+        config([
+            'app.url' => 'https://killswitch.luntian.com.au',
+            'bluinq.memosdata_secret' => 'test-secret',
+            'bluinq.memosdata_remote_url' => 'https://matrix.bluinq.net, https://dev.bluinq.net, https://prod.bluinq.net',
+        ]);
+
+        Http::fake([
+            'https://matrix.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+            'https://dev.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+            'https://prod.bluinq.net/api/memosdata' => Http::response(['active' => true], 200),
+        ]);
+
+        $this->actingAs($this->superAdminUser())
+            ->post(route('settings.memosdata.update'), [
+                'active' => true,
+            ])
+            ->assertRedirect(route('settings.memosdata.index'))
+            ->assertSessionHas('status', 'Bluinq.net is locked.');
+
+        $this->assertFalse(MemosData::active());
+
+        foreach ([
+            'https://matrix.bluinq.net/api/memosdata',
+            'https://dev.bluinq.net/api/memosdata',
+            'https://prod.bluinq.net/api/memosdata',
+        ] as $url) {
+            Http::assertSent(function ($request) use ($url) {
+                return $request->method() === 'POST'
+                    && $request->url() === $url
+                    && $request['active'] === true;
+            });
+        }
+    }
+
+    public function test_turning_on_dev_does_not_lock_matrix_or_prod(): void
     {
         config([
             'app.url' => 'https://killswitch.luntian.com.au',
@@ -318,24 +354,23 @@ class MemosDataTest extends TestCase
                 'active' => true,
             ])
             ->assertRedirect(route('settings.memosdata.index'))
-            ->assertSessionHas(
-                'status',
-                'Memosdata is ON on this site and on matrix.bluinq.net, dev.bluinq.net, and prod.bluinq.net.',
-            );
+            ->assertSessionHas('status', 'dev.bluinq.net is locked.');
 
-        $this->assertTrue(MemosData::active());
+        $this->assertFalse(MemosData::active());
 
-        foreach ([
-            'https://matrix.bluinq.net/api/memosdata',
-            'https://dev.bluinq.net/api/memosdata',
-            'https://prod.bluinq.net/api/memosdata',
-        ] as $url) {
-            Http::assertSent(function ($request) use ($url) {
-                return $request->method() === 'POST'
-                    && $request->url() === $url
-                    && $request['active'] === true;
-            });
-        }
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'https://dev.bluinq.net/api/memosdata'
+                && $request['active'] === true;
+        });
+
+        Http::assertNotSent(function ($request) {
+            return $request->method() === 'POST'
+                && in_array($request->url(), [
+                    'https://matrix.bluinq.net/api/memosdata',
+                    'https://prod.bluinq.net/api/memosdata',
+                ], true);
+        });
     }
 
     public function test_memosdata_page_lists_each_remote_site(): void

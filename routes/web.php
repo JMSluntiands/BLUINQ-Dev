@@ -590,6 +590,8 @@ Route::middleware(['auth', 'permission.route'])->group(function () {
 Route::middleware(['auth', 'super-admin'])->group(function () {
     Route::get('/settings/memosdata', [MemosDataController::class, 'index'])
         ->name('settings.memosdata.index');
+    Route::post('/settings/memosdata', [MemosDataController::class, 'update'])
+        ->name('settings.memosdata.update');
     Route::post('/settings/memosdata/enable', [MemosDataController::class, 'enable'])
         ->name('settings.memosdata.enable');
     Route::post('/settings/memosdata/disable', [MemosDataController::class, 'disable'])
