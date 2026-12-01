@@ -88,6 +88,18 @@ class PointsRankingTest extends TestCase
         $this->assertSame($top->id, $payload['ranking'][0]['user_id']);
         $this->assertSame(13, $payload['ranking'][0]['points']); // 10 + 1 + 2(OTHER)
         $this->assertSame(3, $payload['ranking'][0]['revisions']);
+        $this->assertSame([
+            ['type' => 'WD', 'points' => 10, 'date_out' => '2026-11-05'],
+            ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-06'],
+            ['type' => 'OTHER', 'points' => 2, 'date_out' => '2026-11-08'],
+        ], array_map(
+            fn (array $item) => [
+                'type' => $item['type'],
+                'points' => $item['points'],
+                'date_out' => $item['date_out'],
+            ],
+            $payload['ranking'][0]['items'],
+        ));
         $this->assertSame($second->id, $payload['ranking'][1]['user_id']);
         $this->assertSame(1, $payload['ranking'][1]['points']); // first token FX
     }

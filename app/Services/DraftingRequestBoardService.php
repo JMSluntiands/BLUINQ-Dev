@@ -685,7 +685,16 @@ class DraftingRequestBoardService
      *         profile_image_url: ?string,
      *         points: int,
      *         revisions: int,
-     *         breakdown: array<string, int>
+     *         breakdown: array<string, int>,
+     *         items: list<array{
+     *             code: string,
+     *             job: string,
+     *             job_no: string,
+     *             type: string,
+     *             points: int,
+     *             date_out: ?string,
+     *             date_out_label: string
+     *         }>
      *     }>
      * }
      */
@@ -716,16 +725,19 @@ class DraftingRequestBoardService
             ->tap(fn (Builder $query) => $this->applyEitherProjectBoardFilter($query))
             ->pluck('id');
 
-        /** @var array<int, array{user: User, points: int, revisions: int, breakdown: array<string, int>}> $buckets */
+        /** @var array<int, array{user: User, points: int, revisions: int, breakdown: array<string, int>, items: list<array<string, mixed>>}> $buckets */
         $buckets = [];
 
         if ($requestIds->isNotEmpty()) {
             $revisions = DraftingRequestRevision::query()
-                ->with('drafter:id,name,initials,profile_image,updated_at')
+                ->with([
+                    'drafter:id,name,initials,profile_image,updated_at',
+                    'draftingRequest:id,site_address,lead_number,requested_at,created_at',
+                ])
                 ->whereIn('drafting_request_id', $requestIds)
                 ->whereNotNull('drafter_user_id')
                 ->whereBetween('submitted_date', $range)
-                ->orderBy('log_date')
+                ->orderBy('submitted_date')
                 ->orderBy('id')
                 ->get();
 
@@ -745,12 +757,25 @@ class DraftingRequestBoardService
                         'points' => 0,
                         'revisions' => 0,
                         'breakdown' => [],
+                        'items' => [],
                     ];
                 }
+
+                $job = $revision->draftingRequest;
+                $jobLabel = trim((string) ($job?->site_address ?? ''));
 
                 $buckets[$userId]['points'] += $points;
                 $buckets[$userId]['revisions']++;
                 $buckets[$userId]['breakdown'][$type] = ($buckets[$userId]['breakdown'][$type] ?? 0) + $points;
+                $buckets[$userId]['items'][] = [
+                    'code' => trim((string) $revision->code) !== '' ? (string) $revision->code : '—',
+                    'job' => $jobLabel !== '' ? $jobLabel : '—',
+                    'job_no' => $job?->jobNumber() ?? '—',
+                    'type' => $type,
+                    'points' => $points,
+                    'date_out' => $revision->submitted_date?->format('Y-m-d'),
+                    'date_out_label' => $revision->submitted_date?->format('M j, Y') ?? '—',
+                ];
             }
         }
 
@@ -785,6 +810,7 @@ class DraftingRequestBoardService
                 'points' => (int) $bucket['points'],
                 'revisions' => (int) $bucket['revisions'],
                 'breakdown' => $breakdown,
+                'items' => $bucket['items'],
             ];
             $rank++;
         }
