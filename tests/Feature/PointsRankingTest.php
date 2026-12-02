@@ -31,7 +31,7 @@ class PointsRankingTest extends TestCase
 
         $job = DraftingRequest::query()->create([
             'user_id' => $admin->id,
-            'status' => DraftingRequest::STATUS_NEW,
+            'status' => 'completed',
             'review_status' => DraftingRequest::REVIEW_ACCEPTED,
             'workflow_stage' => DraftingRequest::STAGE_APM,
             'requested_at' => now(),
@@ -60,7 +60,7 @@ class PointsRankingTest extends TestCase
                 'log_date' => '2026-01-01',
                 'submitted_date' => $dateOut,
                 'category' => $code,
-                'status' => DraftingRequest::STATUS_NEW,
+                'status' => 'completed',
                 'drafter_user_id' => $drafterId,
                 'drafting_hours' => 1,
             ]);
@@ -73,7 +73,7 @@ class PointsRankingTest extends TestCase
             'log_date' => '2026-11-15',
             'submitted_date' => null,
             'category' => 'WD',
-            'status' => DraftingRequest::STATUS_NEW,
+            'status' => 'completed',
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
         ]);
@@ -87,7 +87,37 @@ class PointsRankingTest extends TestCase
             'log_date' => '2026-11-01',
             'submitted_date' => null,
             'category' => 'FX',
-            'status' => DraftingRequest::STATUS_NEW,
+            'status' => 'completed',
+            'drafter_user_id' => $top->id,
+            'drafting_hours' => 1,
+        ]);
+
+        $excluded = DraftingRequest::query()->create([
+            'user_id' => $admin->id,
+            'status' => DraftingRequest::STATUS_INVOICED,
+            'review_status' => DraftingRequest::REVIEW_ACCEPTED,
+            'workflow_stage' => DraftingRequest::STAGE_APM,
+            'requested_at' => now(),
+            'your_name' => 'Leader',
+            'company_name' => 'Leader Co',
+            'email' => 'leader@example.com',
+            'site_address' => '2 Invoice St',
+            'site_owner_name' => 'Owner',
+            'storey_level_id' => $storeyLevel->id,
+            'crm_category_id' => $category->id,
+            'ceiling_heights' => '2700',
+            'ndis_sda' => false,
+            'date_out' => '2026-11-20',
+        ]);
+
+        DraftingRequestRevision::query()->create([
+            'drafting_request_id' => $excluded->id,
+            'user_id' => $admin->id,
+            'code' => $excluded->jobNumber().'-01',
+            'log_date' => '2026-01-01',
+            'submitted_date' => '2026-11-20',
+            'category' => 'WD',
+            'status' => DraftingRequest::STATUS_INVOICED,
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
         ]);

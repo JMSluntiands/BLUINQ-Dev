@@ -170,6 +170,7 @@ class ApmRevisionSyncTest extends TestCase
                         'drafting_wip',
                         'for_checking',
                         'submitted',
+                        'for_invoice',
                         'cancelled',
                     ],
                 ));
@@ -201,6 +202,47 @@ class ApmRevisionSyncTest extends TestCase
                 ->formatBoardRow($job->fresh()->load(['revisions', 'assignments']));
             $this->assertSame($status, $row['status']);
         }
+    }
+
+    public function test_for_invoice_section_includes_invoiced_paid_and_completed(): void
+    {
+        $user = $this->adminUser();
+        [$storeyLevel, $category] = $this->seedLookups();
+
+        $statuses = [
+            DraftingRequest::STATUS_FOR_INVOICE,
+            DraftingRequest::STATUS_INVOICED,
+            DraftingRequest::STATUS_PAID,
+            'completed',
+        ];
+
+        $jobs = [];
+        foreach ($statuses as $index => $status) {
+            $job = $this->createApmJob($user, $storeyLevel, $category);
+            $job->update([
+                'status' => $status,
+                'site_address' => 'Invoice Group '.$index,
+            ]);
+            $this->addBoardRevision($job, $user, $category, $status);
+            $jobs[$status] = $job;
+        }
+
+        $this->actingAs($user)
+            ->get(route('job.list'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Job/Board')
+                ->where('paginatedStatusGroups.4.status', DraftingRequest::STATUS_FOR_INVOICE)
+                ->where('paginatedStatusGroups.4.pagination.total', 4)
+                ->where(
+                    'paginatedStatusGroups.4.pagination.data',
+                    fn ($rows) => collect($statuses)->every(
+                        fn (string $status) => collect($rows)->contains(
+                            fn ($row) => $row['id'] === $jobs[$status]->id
+                                && $row['status'] === $status,
+                        ),
+                    ),
+                ));
     }
 
     public function test_board_shows_latest_revision_drafter_and_checker_without_hours(): void
@@ -481,6 +523,7 @@ class ApmRevisionSyncTest extends TestCase
                     ['value' => 'drafting_wip', 'label' => 'Work In Progress'],
                     ['value' => 'for_checking', 'label' => 'For Checking'],
                     ['value' => 'submitted', 'label' => 'Submitted'],
+                    ['value' => 'for_invoice', 'label' => 'For Invoice'],
                     ['value' => 'cancelled', 'label' => 'Cancelled'],
                 ])
                 ->where('jobs.data.0.id', $job->id)
@@ -518,7 +561,7 @@ class ApmRevisionSyncTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Job/Board')
-                ->has('paginatedStatusGroups', 5)
+                ->has('paginatedStatusGroups', 6)
                 ->where('paginatedStatusGroups.0.status', DraftingRequest::STATUS_NEW)
                 ->where('paginatedStatusGroups.0.pagination.current_page', 2)
                 ->where('paginatedStatusGroups.0.pagination.total', 11)
@@ -1186,6 +1229,7 @@ class ApmRevisionSyncTest extends TestCase
                     ['value' => 'drafting_wip', 'label' => 'Work In Progress'],
                     ['value' => 'for_checking', 'label' => 'For Checking'],
                     ['value' => 'submitted', 'label' => 'Submitted'],
+                    ['value' => 'for_invoice', 'label' => 'For Invoice'],
                     ['value' => 'cancelled', 'label' => 'Cancelled'],
                 ])
                 ->where(

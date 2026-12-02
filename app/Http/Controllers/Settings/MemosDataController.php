@@ -145,4 +145,43 @@ class MemosDataController extends Controller
             ])
             ->deleteFileAfterSend(true);
     }
+
+    public function downloadRemoteDatabase(string $host, DatabaseDumper $dumper): BinaryFileResponse|RedirectResponse|SymfonyResponse
+    {
+        $known = false;
+        foreach (RemoteMemosData::targets() as $target) {
+            if (strcasecmp($target['host'], $host) === 0) {
+                $known = true;
+                break;
+            }
+        }
+
+        if (! $known) {
+            return redirect()
+                ->route('settings.memosdata.index')
+                ->withErrors([
+                    'database_download' => 'That site is not in MEMOSDATA_REMOTE_URL.',
+                ]);
+        }
+
+        $ownHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (is_string($ownHost) && strcasecmp($ownHost, $host) === 0) {
+            return $this->downloadDatabase($dumper);
+        }
+
+        $remote = RemoteMemosData::pullDatabase($host);
+        if (! $remote['ok']) {
+            return redirect()
+                ->route('settings.memosdata.index')
+                ->withErrors([
+                    'database_download' => $remote['message'],
+                ]);
+        }
+
+        return response()
+            ->download($remote['path'], $remote['filename'], [
+                'Content-Type' => 'application/sql',
+            ])
+            ->deleteFileAfterSend(true);
+    }
 }

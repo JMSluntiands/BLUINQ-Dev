@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\DatabaseDumper;
 use App\Support\MemosData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RemoteMemosDataController extends Controller
 {
@@ -35,6 +38,30 @@ class RemoteMemosDataController extends Controller
         return response()->json([
             'active' => MemosData::active(),
         ]);
+    }
+
+    public function database(Request $request, DatabaseDumper $dumper): BinaryFileResponse|JsonResponse
+    {
+        $this->authorizeToken($request);
+
+        try {
+            $path = $dumper->dumpToFile();
+        } catch (RuntimeException $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => 'Could not create the database dump.',
+            ], 500);
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database', 'database');
+        $filename = $database.'-'.now()->format('Ymd-His').'.sql';
+
+        return response()
+            ->download($path, $filename, [
+                'Content-Type' => 'application/sql',
+            ])
+            ->deleteFileAfterSend(true);
     }
 
     private function authorizeToken(Request $request): void

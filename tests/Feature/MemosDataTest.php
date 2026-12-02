@@ -418,6 +418,70 @@ class MemosDataTest extends TestCase
         $this->getJson('/api/memosdata')->assertUnauthorized();
     }
 
+    public function test_remote_database_endpoint_requires_token_and_returns_dump(): void
+    {
+        config(['bluinq.memosdata_secret' => '']);
+
+        $this->get('/api/memosdata/database')->assertNotFound();
+
+        config(['bluinq.memosdata_secret' => 'test-secret']);
+
+        $this->get('/api/memosdata/database')->assertUnauthorized();
+
+        $path = storage_path('app/tmp/test-remote-dump.sql');
+        @mkdir(dirname($path), 0777, true);
+        file_put_contents($path, "-- remote dump\n");
+
+        $this->mock(\App\Support\DatabaseDumper::class, function ($mock) use ($path) {
+            $mock->shouldReceive('dumpToFile')->once()->andReturn($path);
+        });
+
+        $this->get('/api/memosdata/database', [
+            'X-Bluinq-Memosdata-Token' => 'test-secret',
+        ])
+            ->assertOk()
+            ->assertDownload();
+    }
+
+    public function test_super_admin_can_download_another_sites_database(): void
+    {
+        config([
+            'app.url' => 'https://killswitch.luntian.com.au',
+            'bluinq.memosdata_secret' => 'test-secret',
+            'bluinq.memosdata_remote_url' => 'https://dev.bluinq.net',
+        ]);
+
+        Http::fake([
+            'https://dev.bluinq.net/api/memosdata/database' => Http::response("-- remote dump\n", 200, [
+                'Content-Disposition' => 'attachment; filename="dev-bluinq.sql"',
+            ]),
+        ]);
+
+        $this->actingAs($this->superAdminUser())
+            ->get(route('settings.memosdata.sites.download-db', 'dev.bluinq.net'))
+            ->assertOk()
+            ->assertDownload('dev-bluinq.sql');
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://dev.bluinq.net/api/memosdata/database'
+                && $request->method() === 'GET'
+                && $request->hasHeader('X-Bluinq-Memosdata-Token', 'test-secret');
+        });
+    }
+
+    public function test_unknown_site_database_download_is_rejected(): void
+    {
+        config([
+            'bluinq.memosdata_secret' => 'test-secret',
+            'bluinq.memosdata_remote_url' => 'https://dev.bluinq.net',
+        ]);
+
+        $this->actingAs($this->superAdminUser())
+            ->get(route('settings.memosdata.sites.download-db', 'nope.test'))
+            ->assertRedirect(route('settings.memosdata.index'))
+            ->assertSessionHasErrors('database_download');
+    }
+
     public function test_regular_admin_cannot_download_database_dump(): void
     {
         $admin = $this->adminUser([
@@ -426,6 +490,10 @@ class MemosDataTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('settings.memosdata.download-db'))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->get(route('settings.memosdata.sites.download-db', 'dev.bluinq.net'))
             ->assertForbidden();
     }
 

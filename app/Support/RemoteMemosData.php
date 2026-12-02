@@ -5,6 +5,7 @@ namespace App\Support;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 class RemoteMemosData
@@ -193,6 +194,79 @@ class RemoteMemosData
         ];
     }
 
+    /**
+     * Download another site's SQL dump into a temp file.
+     *
+     * @return array{ok: true, path: string, filename: string}|array{ok: false, message: string}
+     */
+    public static function pullDatabase(string $host): array
+    {
+        $target = null;
+        foreach (self::targets() as $candidate) {
+            if (strcasecmp($candidate['host'], $host) === 0) {
+                $target = $candidate;
+                break;
+            }
+        }
+
+        if ($target === null) {
+            return [
+                'ok' => false,
+                'message' => 'That site is not in MEMOSDATA_REMOTE_URL.',
+            ];
+        }
+
+        if (self::secret() === '') {
+            return [
+                'ok' => false,
+                'message' => 'MEMOSDATA_SECRET is empty.',
+            ];
+        }
+
+        $path = storage_path('app/tmp/'.$host.'-'.now()->format('Ymd-His').'.sql');
+        File::ensureDirectoryExists(dirname($path));
+
+        try {
+            $response = Http::timeout(300)
+                ->connectTimeout(10)
+                ->withHeaders([
+                    'X-Bluinq-Memosdata-Token' => self::secret(),
+                ])
+                ->sink($path)
+                ->get($target['url'].'/database');
+        } catch (ConnectionException $exception) {
+            File::delete($path);
+            logger()->warning('Remote database download could not reach a site', [
+                'host' => $target['host'],
+                'error' => $exception->getMessage(),
+            ]);
+
+            return [
+                'ok' => false,
+                'message' => 'Could not reach '.$target['host'].'.',
+            ];
+        }
+
+        if (! $response->successful() || ! is_file($path)) {
+            File::delete($path);
+            logger()->warning('Remote database download was rejected', [
+                'host' => $target['host'],
+                'status' => $response->status(),
+            ]);
+
+            return [
+                'ok' => false,
+                'message' => $target['host'].' rejected the download (HTTP '.$response->status().').',
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'path' => $path,
+            'filename' => self::filenameFromResponse($response, $target['host']),
+        ];
+    }
+
     private static function pushOne(string $url, bool $active): ?string
     {
         $label = self::labelForUrl($url);
@@ -257,6 +331,19 @@ class RemoteMemosData
         $last = array_pop($hosts);
 
         return implode(', ', $hosts).', and '.$last;
+    }
+
+    private static function filenameFromResponse(Response $response, string $host): string
+    {
+        $header = (string) $response->header('Content-Disposition');
+        if (preg_match('/filename="?([^";]+)"?/i', $header, $matches) === 1) {
+            $name = basename(str_replace('\\', '/', $matches[1]));
+            if (preg_match('/^[\w.\-]+\.sql$/', $name) === 1) {
+                return $name;
+            }
+        }
+
+        return $host.'-'.now()->format('Ymd-His').'.sql';
     }
 
     private static function labelForUrl(string $url): string
