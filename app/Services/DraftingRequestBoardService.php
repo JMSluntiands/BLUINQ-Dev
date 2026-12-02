@@ -669,16 +669,19 @@ class DraftingRequestBoardService
     }
 
     /**
-     * Rank drafters by Scoring Rules points for Completed jobs in a date range.
-     * Only jobs with status completed are included. A revision counts when it has
-     * a drafter and its Date Out falls in the range. Date Out is the revision
-     * submitted_date. When the latest revision has none, the job Date Out is used.
+     * Rank drafters by spreadsheet-style Total Points for revisions by Date Out.
+     * Every revision with a drafter counts when its Date Out falls in the range.
+     * Date Out is the revision submitted_date; if blank, the job Date Out is used
+     * (any revision, not only the latest). Status is not filtered.
+     * Total Points = Scoring Rules points + revision count (same as the Excel sheet
+     * that sums the grey count and black points in each type column).
      * Defaults to the current calendar month.
      *
      * @return array{
      *     from: string,
      *     to: string,
      *     label: string,
+     *     types: list<string>,
      *     ranking: list<array{
      *         rank: int,
      *         user_id: int,
@@ -686,8 +689,10 @@ class DraftingRequestBoardService
      *         initials: string,
      *         profile_image_url: ?string,
      *         points: int,
+     *         rule_points: int,
      *         revisions: int,
      *         breakdown: array<string, int>,
+     *         counts: array<string, int>,
      *         items: list<array{
      *             code: string,
      *             job: string,
@@ -720,15 +725,18 @@ class DraftingRequestBoardService
 
         $range = [$fromDate->toDateString(), $toDate->toDateString()];
         $pointsByType = ScoringRule::pointsByType();
+        $typeColumns = array_keys($pointsByType);
+        if (! in_array('OTHER', $typeColumns, true)) {
+            $typeColumns[] = 'OTHER';
+        }
         $otherPoints = (int) ($pointsByType['OTHER'] ?? 0);
 
         $requestIds = DraftingRequest::query()
             ->reviewAccepted()
-            ->where('status', 'completed')
             ->tap(fn (Builder $query) => $this->applyEitherProjectBoardFilter($query))
             ->pluck('id');
 
-        /** @var array<int, array{user: User, points: int, revisions: int, breakdown: array<string, int>, items: list<array<string, mixed>>}> $buckets */
+        /** @var array<int, array{user: User, rule_points: int, revisions: int, breakdown: array<string, int>, counts: array<string, int>, items: list<array<string, mixed>>}> $buckets */
         $buckets = [];
 
         if ($requestIds->isNotEmpty()) {
@@ -743,11 +751,6 @@ class DraftingRequestBoardService
                     $query->whereBetween('submitted_date', $range)
                         ->orWhere(function (Builder $query) use ($range) {
                             $query->whereNull('submitted_date')
-                                ->whereIn('id', function ($sub) {
-                                    $sub->selectRaw('MAX(id)')
-                                        ->from('drafting_request_revisions')
-                                        ->groupBy('drafting_request_id');
-                                })
                                 ->whereHas('draftingRequest', function (Builder $job) use ($range) {
                                     $job->whereBetween('date_out', $range);
                                 });
@@ -763,33 +766,44 @@ class DraftingRequestBoardService
                     continue;
                 }
 
+                $job = $revision->draftingRequest;
+                $dateOut = $revision->submitted_date ?? $job?->date_out;
+                if ($dateOut === null) {
+                    continue;
+                }
+
+                $dateOutDay = $dateOut->toDateString();
+                if ($dateOutDay < $range[0] || $dateOutDay > $range[1]) {
+                    continue;
+                }
+
                 $type = $this->scoringTypeKey($revision->category, $pointsByType);
-                $points = (int) ($pointsByType[$type] ?? $otherPoints);
+                $rulePoints = (int) ($pointsByType[$type] ?? $otherPoints);
                 $userId = (int) $drafter->id;
 
                 if (! isset($buckets[$userId])) {
                     $buckets[$userId] = [
                         'user' => $drafter,
-                        'points' => 0,
+                        'rule_points' => 0,
                         'revisions' => 0,
                         'breakdown' => [],
+                        'counts' => [],
                         'items' => [],
                     ];
                 }
 
-                $job = $revision->draftingRequest;
                 $jobLabel = trim((string) ($job?->site_address ?? ''));
-                $dateOut = $revision->submitted_date ?? $job?->date_out;
 
-                $buckets[$userId]['points'] += $points;
+                $buckets[$userId]['rule_points'] += $rulePoints;
                 $buckets[$userId]['revisions']++;
-                $buckets[$userId]['breakdown'][$type] = ($buckets[$userId]['breakdown'][$type] ?? 0) + $points;
+                $buckets[$userId]['breakdown'][$type] = ($buckets[$userId]['breakdown'][$type] ?? 0) + $rulePoints;
+                $buckets[$userId]['counts'][$type] = ($buckets[$userId]['counts'][$type] ?? 0) + 1;
                 $buckets[$userId]['items'][] = [
                     'code' => trim((string) $revision->code) !== '' ? (string) $revision->code : '—',
                     'job' => $jobLabel !== '' ? $jobLabel : '—',
                     'job_no' => $job?->jobNumber() ?? '—',
                     'type' => $type,
-                    'points' => $points,
+                    'points' => $rulePoints,
                     'date_out' => $dateOut?->format('Y-m-d'),
                     'date_out_label' => $dateOut?->format('M j, Y') ?? '—',
                 ];
@@ -797,7 +811,9 @@ class DraftingRequestBoardService
         }
 
         uasort($buckets, function (array $left, array $right): int {
-            $byPoints = $right['points'] <=> $left['points'];
+            $leftTotal = (int) $left['rule_points'] + (int) $left['revisions'];
+            $rightTotal = (int) $right['rule_points'] + (int) $right['revisions'];
+            $byPoints = $rightTotal <=> $leftTotal;
             if ($byPoints !== 0) {
                 return $byPoints;
             }
@@ -811,12 +827,25 @@ class DraftingRequestBoardService
         });
 
         $ranking = [];
+        $position = 0;
         $rank = 1;
+        $previousTotal = null;
         foreach ($buckets as $bucket) {
             /** @var User $user */
             $user = $bucket['user'];
+            $rulePoints = (int) $bucket['rule_points'];
+            $revisions = (int) $bucket['revisions'];
+            $totalPoints = $rulePoints + $revisions;
+            $position++;
+            if ($previousTotal !== null && $totalPoints !== $previousTotal) {
+                $rank = $position;
+            }
+            $previousTotal = $totalPoints;
+
             $breakdown = $bucket['breakdown'];
             ksort($breakdown);
+            $counts = $bucket['counts'];
+            ksort($counts);
             $items = $bucket['items'];
             usort($items, function (array $left, array $right): int {
                 return [($left['date_out'] ?? ''), $left['code']]
@@ -829,12 +858,13 @@ class DraftingRequestBoardService
                 'name' => (string) $user->name,
                 'initials' => $user->badgeInitials(),
                 'profile_image_url' => $user->profile_image_url,
-                'points' => (int) $bucket['points'],
-                'revisions' => (int) $bucket['revisions'],
+                'points' => $totalPoints,
+                'rule_points' => $rulePoints,
+                'revisions' => $revisions,
                 'breakdown' => $breakdown,
+                'counts' => $counts,
                 'items' => $items,
             ];
-            $rank++;
         }
 
         $label = $fromDate->isSameDay($toDate)
@@ -845,6 +875,7 @@ class DraftingRequestBoardService
             'from' => $fromDate->toDateString(),
             'to' => $toDate->toDateString(),
             'label' => $label,
+            'types' => $typeColumns,
             'ranking' => $ranking,
         ];
     }
