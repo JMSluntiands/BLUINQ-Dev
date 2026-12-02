@@ -31,7 +31,7 @@ class PointsRankingTest extends TestCase
 
         $job = DraftingRequest::query()->create([
             'user_id' => $admin->id,
-            'status' => 'completed',
+            'status' => DraftingRequest::STATUS_SUBMITTED,
             'review_status' => DraftingRequest::REVIEW_ACCEPTED,
             'workflow_stage' => DraftingRequest::STAGE_APM,
             'requested_at' => now(),
@@ -60,64 +60,78 @@ class PointsRankingTest extends TestCase
                 'log_date' => '2026-01-01',
                 'submitted_date' => $dateOut,
                 'category' => $code,
-                'status' => 'completed',
+                'status' => DraftingRequest::STATUS_SUBMITTED,
                 'drafter_user_id' => $drafterId,
                 'drafting_hours' => 1,
             ]);
         }
 
+        // Own Date Out outside the range — must not count even if job Date Out is later.
         DraftingRequestRevision::query()->create([
             'drafting_request_id' => $job->id,
             'user_id' => $admin->id,
             'code' => $job->jobNumber().'-99',
             'log_date' => '2026-11-15',
-            'submitted_date' => null,
+            'submitted_date' => '2026-10-15',
             'category' => 'WD',
-            'status' => 'completed',
+            'status' => DraftingRequest::STATUS_SUBMITTED,
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
         ]);
 
         $job->forceFill(['date_out' => '2026-11-12'])->save();
 
+        // Blank revision Date Out falls back to job Date Out for any revision.
         DraftingRequestRevision::query()->create([
             'drafting_request_id' => $job->id,
             'user_id' => $admin->id,
-            'code' => $job->jobNumber().'-08',
+            'code' => $job->jobNumber().'-07',
             'log_date' => '2026-11-01',
             'submitted_date' => null,
             'category' => 'FX',
-            'status' => 'completed',
+            'status' => DraftingRequest::STATUS_SUBMITTED,
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
         ]);
 
-        $excluded = DraftingRequest::query()->create([
+        DraftingRequestRevision::query()->create([
+            'drafting_request_id' => $job->id,
             'user_id' => $admin->id,
-            'status' => DraftingRequest::STATUS_INVOICED,
+            'code' => $job->jobNumber().'-08',
+            'log_date' => '2026-11-02',
+            'submitted_date' => null,
+            'category' => 'FX',
+            'status' => DraftingRequest::STATUS_SUBMITTED,
+            'drafter_user_id' => $top->id,
+            'drafting_hours' => 1,
+        ]);
+
+        $outsideRange = DraftingRequest::query()->create([
+            'user_id' => $admin->id,
+            'status' => DraftingRequest::STATUS_SUBMITTED,
             'review_status' => DraftingRequest::REVIEW_ACCEPTED,
             'workflow_stage' => DraftingRequest::STAGE_APM,
             'requested_at' => now(),
             'your_name' => 'Leader',
             'company_name' => 'Leader Co',
             'email' => 'leader@example.com',
-            'site_address' => '2 Invoice St',
+            'site_address' => '2 Outside St',
             'site_owner_name' => 'Owner',
             'storey_level_id' => $storeyLevel->id,
             'crm_category_id' => $category->id,
             'ceiling_heights' => '2700',
             'ndis_sda' => false,
-            'date_out' => '2026-11-20',
+            'date_out' => '2026-10-20',
         ]);
 
         DraftingRequestRevision::query()->create([
-            'drafting_request_id' => $excluded->id,
+            'drafting_request_id' => $outsideRange->id,
             'user_id' => $admin->id,
-            'code' => $excluded->jobNumber().'-01',
-            'log_date' => '2026-01-01',
-            'submitted_date' => '2026-11-20',
+            'code' => $outsideRange->jobNumber().'-01',
+            'log_date' => '2026-11-20',
+            'submitted_date' => '2026-10-20',
             'category' => 'WD',
-            'status' => DraftingRequest::STATUS_INVOICED,
+            'status' => DraftingRequest::STATUS_SUBMITTED,
             'drafter_user_id' => $top->id,
             'drafting_hours' => 1,
         ]);
@@ -128,14 +142,31 @@ class PointsRankingTest extends TestCase
         $this->assertSame('2026-11-01', $payload['from']);
         $this->assertSame('2026-11-30', $payload['to']);
         $this->assertSame('Nov 1, 2026 – Nov 30, 2026', $payload['label']);
+        $this->assertContains('WD', $payload['types']);
+        $this->assertContains('FX', $payload['types']);
+        $this->assertContains('OTHER', $payload['types']);
         $this->assertCount(2, $payload['ranking']);
         $this->assertSame($top->id, $payload['ranking'][0]['user_id']);
-        $this->assertSame(14, $payload['ranking'][0]['points']); // 10 + 1 + 2(OTHER) + job Date Out FX
-        $this->assertSame(4, $payload['ranking'][0]['revisions']);
+        // Rule points 15 (10+1+2+1+1) + 5 revisions = 20 spreadsheet Total Points
+        $this->assertSame(15, $payload['ranking'][0]['rule_points']);
+        $this->assertSame(5, $payload['ranking'][0]['revisions']);
+        $this->assertSame(20, $payload['ranking'][0]['points']);
+        $this->assertSame(1, $payload['ranking'][0]['rank']);
+        $this->assertSame([
+            'FX' => 3,
+            'OTHER' => 1,
+            'WD' => 1,
+        ], $payload['ranking'][0]['counts']);
+        $this->assertSame([
+            'FX' => 3,
+            'OTHER' => 2,
+            'WD' => 10,
+        ], $payload['ranking'][0]['breakdown']);
         $this->assertSame([
             ['type' => 'WD', 'points' => 10, 'date_out' => '2026-11-05'],
             ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-06'],
             ['type' => 'OTHER', 'points' => 2, 'date_out' => '2026-11-08'],
+            ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-12'],
             ['type' => 'FX', 'points' => 1, 'date_out' => '2026-11-12'],
         ], array_map(
             fn (array $item) => [
@@ -146,7 +177,78 @@ class PointsRankingTest extends TestCase
             $payload['ranking'][0]['items'],
         ));
         $this->assertSame($second->id, $payload['ranking'][1]['user_id']);
-        $this->assertSame(1, $payload['ranking'][1]['points']); // first token FX
+        $this->assertSame(1, $payload['ranking'][1]['rule_points']); // first token FX
+        $this->assertSame(1, $payload['ranking'][1]['revisions']);
+        $this->assertSame(2, $payload['ranking'][1]['points']); // 1 rule + 1 count
+        $this->assertSame(2, $payload['ranking'][1]['rank']);
+    }
+
+    public function test_ranking_total_points_match_spreadsheet_count_plus_rule_points(): void
+    {
+        $admin = $this->adminUser();
+        $via = User::factory()->create(['name' => 'Via Bernadette', 'initials' => 'VB']);
+        $dave = User::factory()->create(['name' => 'Dave', 'initials' => 'DD']);
+        $fatima = User::factory()->create(['name' => 'Fatima', 'initials' => 'FF']);
+        $rodmar = User::factory()->create(['name' => 'Rodmar', 'initials' => 'RR']);
+        [$storeyLevel, $category] = $this->seedLookups();
+
+        ScoringRule::query()->updateOrCreate(['type' => 'FX'], ['points' => 1, 'sort_order' => 5]);
+        ScoringRule::query()->updateOrCreate(['type' => 'OTHER'], ['points' => 2, 'sort_order' => 10]);
+
+        $makeJob = function (User $drafter, array $types) use ($admin, $storeyLevel, $category): void {
+            $job = DraftingRequest::query()->create([
+                'user_id' => $admin->id,
+                'status' => DraftingRequest::STATUS_SUBMITTED,
+                'review_status' => DraftingRequest::REVIEW_ACCEPTED,
+                'workflow_stage' => DraftingRequest::STAGE_APM,
+                'requested_at' => now(),
+                'your_name' => 'Leader',
+                'company_name' => 'Leader Co',
+                'email' => 'leader@example.com',
+                'site_address' => $drafter->name.' St',
+                'site_owner_name' => 'Owner',
+                'storey_level_id' => $storeyLevel->id,
+                'crm_category_id' => $category->id,
+                'ceiling_heights' => '2700',
+                'ndis_sda' => false,
+            ]);
+
+            foreach ($types as $i => $type) {
+                DraftingRequestRevision::query()->create([
+                    'drafting_request_id' => $job->id,
+                    'user_id' => $admin->id,
+                    'code' => $job->jobNumber().'-'.str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT),
+                    'log_date' => '2026-01-01',
+                    'submitted_date' => '2026-11-'.str_pad((string) min(28, $i + 1), 2, '0', STR_PAD_LEFT),
+                    'category' => $type,
+                    'status' => DraftingRequest::STATUS_SUBMITTED,
+                    'drafter_user_id' => $drafter->id,
+                    'drafting_hours' => 1,
+                ]);
+            }
+        };
+
+        $makeJob($dave, array_fill(0, 14, 'FX'));
+        $makeJob($via, [...array_fill(0, 4, 'FX'), ...array_fill(0, 5, 'UNKNOWN')]);
+        $makeJob($fatima, ['FX']);
+        $makeJob($rodmar, ['FX']);
+
+        $payload = app(DraftingRequestBoardService::class)
+            ->pointsRankingPayload('2026-11-01', '2026-11-30');
+
+        $this->assertSame([
+            ['name' => 'Dave', 'points' => 28, 'rank' => 1],
+            ['name' => 'Via Bernadette', 'points' => 23, 'rank' => 2],
+            ['name' => 'Fatima', 'points' => 2, 'rank' => 3],
+            ['name' => 'Rodmar', 'points' => 2, 'rank' => 3],
+        ], array_map(
+            fn (array $row) => [
+                'name' => $row['name'],
+                'points' => $row['points'],
+                'rank' => $row['rank'],
+            ],
+            $payload['ranking'],
+        ));
     }
 
     public function test_admin_can_open_ranking_page(): void
