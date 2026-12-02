@@ -258,6 +258,9 @@ class JobBoardController extends Controller
             ],
             DraftingRequest::STATUS_FOR_INVOICE => [
                 DraftingRequest::STATUS_FOR_INVOICE,
+                DraftingRequest::STATUS_INVOICED,
+                DraftingRequest::STATUS_PAID,
+                'completed',
             ],
             DraftingRequest::STATUS_INVOICED => [
                 DraftingRequest::STATUS_INVOICED,
