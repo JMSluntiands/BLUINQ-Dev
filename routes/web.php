@@ -601,6 +601,9 @@ Route::middleware(['auth', 'super-admin'])->group(function () {
         ->name('settings.memosdata.sites.update');
     Route::get('/settings/memosdata/download-db', [MemosDataController::class, 'downloadDatabase'])
         ->name('settings.memosdata.download-db');
+    Route::get('/settings/memosdata/sites/{host}/download-db', [MemosDataController::class, 'downloadRemoteDatabase'])
+        ->where('host', '[A-Za-z0-9.\-]+')
+        ->name('settings.memosdata.sites.download-db');
 });
 
 Route::middleware(['auth', 'permission.route'])->group(function () {

@@ -23,6 +23,9 @@ Route::get('/memosdata', [RemoteMemosDataController::class, 'show'])
 Route::post('/memosdata', [RemoteMemosDataController::class, 'update'])
     ->middleware('throttle:12,1')
     ->name('api.memosdata.update');
+Route::get('/memosdata/database', [RemoteMemosDataController::class, 'database'])
+    ->middleware('throttle:6,1')
+    ->name('api.memosdata.database');
 
 Route::prefix('v1')->group(function (): void {
     Route::post('/auth/login', [AuthController::class, 'login']);

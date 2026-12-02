@@ -124,6 +124,12 @@ export default function MemosDataIndex({ remotes = [] }) {
                         </div>
                     )}
 
+                    {errors?.database_download && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200">
+                            {errors.database_download}
+                        </div>
+                    )}
+
                     {remotes.length > 0 ? (
                         <BluinqButton remotes={remotes} />
                     ) : (
@@ -131,6 +137,27 @@ export default function MemosDataIndex({ remotes = [] }) {
                             No sites are listed in MEMOSDATA_REMOTE_URL.
                         </p>
                     )}
+
+                    <div className="mx-auto flex w-full max-w-sm flex-col gap-2">
+                        <a
+                            href={route('settings.memosdata.download-db')}
+                            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                        >
+                            Download this site
+                        </a>
+                        {remotes.map((site) => (
+                            <a
+                                key={site.host}
+                                href={route(
+                                    'settings.memosdata.sites.download-db',
+                                    site.host,
+                                )}
+                                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-800 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                            >
+                                Download {site.host}
+                            </a>
+                        ))}
+                    </div>
                 </div>
             </div>
         </>

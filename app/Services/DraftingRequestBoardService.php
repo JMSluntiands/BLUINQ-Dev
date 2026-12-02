@@ -669,10 +669,11 @@ class DraftingRequestBoardService
     }
 
     /**
-     * Rank drafters by Scoring Rules points for every revision in a date range.
-     * A revision counts when it has a drafter and its Date Out falls in the range.
-     * Date Out is the revision submitted_date. When the latest revision has none,
-     * the job Date Out is used. Defaults to the current calendar month.
+     * Rank drafters by Scoring Rules points for Completed jobs in a date range.
+     * Only jobs with status completed are included. A revision counts when it has
+     * a drafter and its Date Out falls in the range. Date Out is the revision
+     * submitted_date. When the latest revision has none, the job Date Out is used.
+     * Defaults to the current calendar month.
      *
      * @return array{
      *     from: string,
@@ -723,6 +724,7 @@ class DraftingRequestBoardService
 
         $requestIds = DraftingRequest::query()
             ->reviewAccepted()
+            ->where('status', 'completed')
             ->tap(fn (Builder $query) => $this->applyEitherProjectBoardFilter($query))
             ->pluck('id');
 
