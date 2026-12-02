@@ -47,28 +47,6 @@ function podiumTone(rank) {
     };
 }
 
-function RankBadge({ rank }) {
-    const tone =
-        rank === 1
-            ? 'bg-amber-400 text-amber-950'
-            : rank === 2
-              ? 'bg-slate-300 text-slate-800'
-              : rank === 3
-                ? 'bg-orange-300 text-orange-950'
-                : 'bg-[#eef3f9] text-[#4b5568] dark:bg-slate-800 dark:text-slate-300';
-
-    return (
-        <span
-            className={
-                'inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold tabular-nums ' +
-                tone
-            }
-        >
-            {rank}
-        </span>
-    );
-}
-
 const DETAIL_PAGE_SIZE = 10;
 
 function PointsDetailModal({ row, onClose }) {
@@ -302,12 +280,43 @@ function PodiumCard({ row, topPoints, onOpen }) {
     );
 }
 
+const TYPE_HEADER_TONES = {
+    WD: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200',
+    DA: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
+    SD: 'bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200',
+    SK: 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200',
+    FX: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200',
+    VO: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
+    ID: 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200',
+    PS: 'bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200',
+    ST: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200',
+    OTHER: 'bg-slate-100 text-slate-700 dark:bg-slate-600/40 dark:text-slate-200',
+};
+
+function TypeCell({ count = 0, points = 0 }) {
+    if (!count && !points) {
+        return <span className="text-slate-300 dark:text-slate-600">—</span>;
+    }
+
+    return (
+        <span className="inline-flex flex-col items-center leading-tight">
+            <span className="text-[11px] text-[#94a3b8] dark:text-slate-500">
+                {formatPoints(count)}
+            </span>
+            <span className="font-semibold tabular-nums text-[#323338] dark:text-slate-100">
+                {formatPoints(points)}
+            </span>
+        </span>
+    );
+}
+
 export default function Ranking({ ranking = null }) {
     const defaults = currentMonthRange();
     const from = ranking?.from ?? defaults.start;
     const to = ranking?.to ?? defaults.end;
     const rangeLabel = ranking?.label ?? `${from} – ${to}`;
     const rows = ranking?.ranking ?? [];
+    const types = ranking?.types ?? [];
 
     const [startDate, setStartDate] = useState(from);
     const [endDate, setEndDate] = useState(to);
@@ -346,7 +355,6 @@ export default function Ranking({ ranking = null }) {
 
     const topPoints = rows[0]?.points ?? 0;
     const podium = useMemo(() => rows.slice(0, 3), [rows]);
-    const rest = useMemo(() => rows.slice(3), [rows]);
     const [selected, setSelected] = useState(null);
 
     return (
@@ -371,7 +379,8 @@ export default function Ranking({ ranking = null }) {
                             {rangeLabel}
                         </p>
                         <p className="text-xs text-[#676879] dark:text-slate-400">
-                            Defaults to this month. Completed jobs only; revisions count by Date Out.
+                            Defaults to this month. Revisions count by Date Out.
+                            Total Points = revision count + Scoring Rules points.
                         </p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[22rem] sm:flex-row sm:items-center">
@@ -438,95 +447,85 @@ export default function Ranking({ ranking = null }) {
                                 </p>
                             </div>
 
-                            <ul className="divide-y divide-[#eef1f6] dark:divide-[#2f3347]">
-                                {rows.map((row) => {
-                                    const barWidth =
-                                        topPoints > 0
-                                            ? Math.max(
-                                                  6,
-                                                  Math.round(
-                                                      (row.points /
-                                                          topPoints) *
-                                                          100,
-                                                  ),
-                                              )
-                                            : 0;
-                                    const isPodium = row.rank <= 3;
-
-                                    return (
-                                        <li key={row.user_id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelected(row)}
-                                            className={
-                                                'w-full px-4 py-3.5 text-left transition hover:bg-[#f7f9fc] dark:hover:bg-[#151622] ' +
-                                                (isPodium && rest.length > 0
-                                                    ? 'bg-[#fbfcfe] dark:bg-[#17182a]'
-                                                    : '')
-                                            }
-                                        >
-                                            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
-                                                <div className="flex min-w-0 flex-1 items-center gap-3">
-                                                    <RankBadge rank={row.rank} />
-                                                    <UserAvatar
-                                                        user={row}
-                                                        className="h-10 w-10 text-xs"
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <p className="truncate font-semibold text-[#323338] dark:text-slate-100">
-                                                            {row.name}
-                                                        </p>
-                                                        <p className="text-xs text-[#676879] dark:text-slate-400">
-                                                            {row.initials} ·{' '}
-                                                            {row.revisions === 1
-                                                                ? '1 revision'
-                                                                : `${row.revisions} revisions`}
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                <div className="w-full max-w-xs lg:w-44">
-                                                    <div className="flex items-baseline justify-between gap-2">
-                                                        <span className="text-lg font-bold tabular-nums text-[#323338] dark:text-white">
-                                                            {formatPoints(
-                                                                row.points,
-                                                            )}
-                                                        </span>
-                                                        <span className="text-[11px] uppercase tracking-wide text-[#676879] dark:text-slate-400">
-                                                            pts
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#eef3f9] dark:bg-slate-800">
-                                                        <div
-                                                            className="h-full rounded-full bg-[#0073ea]"
-                                                            style={{
-                                                                width: `${barWidth}%`,
-                                                            }}
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full border-collapse text-left text-sm">
+                                    <thead className="bg-[#f7f9fc] text-[11px] uppercase tracking-wide text-[#676879] dark:bg-[#151622] dark:text-slate-400">
+                                        <tr>
+                                            <th className="whitespace-nowrap px-3 py-2.5 font-semibold">
+                                                Drafter
+                                            </th>
+                                            <th className="whitespace-nowrap px-2 py-2.5 font-semibold">
+                                                Initials
+                                            </th>
+                                            {types.map((type) => (
+                                                <th
+                                                    key={type}
+                                                    className="px-2 py-2.5 text-center font-semibold"
+                                                >
+                                                    <span
+                                                        className={
+                                                            'inline-flex min-w-[2.25rem] items-center justify-center rounded px-1.5 py-0.5 ' +
+                                                            (TYPE_HEADER_TONES[
+                                                                type
+                                                            ] ??
+                                                                TYPE_HEADER_TONES.OTHER)
+                                                        }
+                                                    >
+                                                        {type}
+                                                    </span>
+                                                </th>
+                                            ))}
+                                            <th className="whitespace-nowrap bg-sky-50 px-3 py-2.5 text-center font-semibold text-sky-800 dark:bg-sky-500/10 dark:text-sky-200">
+                                                Total Points
+                                            </th>
+                                            <th className="whitespace-nowrap px-3 py-2.5 text-center font-semibold text-rose-600 dark:text-rose-300">
+                                                Ranking
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#eef1f6] dark:divide-[#2f3347]">
+                                        {rows.map((row) => (
+                                            <tr
+                                                key={row.user_id}
+                                                className="cursor-pointer transition hover:bg-[#f7f9fc] dark:hover:bg-[#151622]"
+                                                onClick={() => setSelected(row)}
+                                            >
+                                                <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-[#323338] dark:text-slate-100">
+                                                    {row.name}
+                                                </td>
+                                                <td className="whitespace-nowrap px-2 py-2.5 text-[#676879] dark:text-slate-400">
+                                                    {row.initials}
+                                                </td>
+                                                {types.map((type) => (
+                                                    <td
+                                                        key={`${row.user_id}-${type}`}
+                                                        className="px-2 py-2 text-center"
+                                                    >
+                                                        <TypeCell
+                                                            count={
+                                                                row.counts?.[
+                                                                    type
+                                                                ] ?? 0
+                                                            }
+                                                            points={
+                                                                row.breakdown?.[
+                                                                    type
+                                                                ] ?? 0
+                                                            }
                                                         />
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex min-w-0 flex-[1.2] flex-wrap gap-1.5 lg:justify-end">
-                                                    {Object.entries(
-                                                        row.breakdown ?? {},
-                                                    ).map(([type, pts]) => (
-                                                        <span
-                                                            key={type}
-                                                            className="inline-flex items-center rounded-md border border-[#e6e9ef] bg-[#f7f9fc] px-2 py-0.5 text-[11px] font-medium text-[#40506b] dark:border-[#2f3347] dark:bg-[#151622] dark:text-slate-300"
-                                                        >
-                                                            {type}{' '}
-                                                            <span className="ml-1 tabular-nums text-[#0073ea] dark:text-sky-400">
-                                                                {pts}
-                                                            </span>
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </button>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
+                                                    </td>
+                                                ))}
+                                                <td className="whitespace-nowrap bg-sky-50/80 px-3 py-2.5 text-center text-base font-bold tabular-nums text-[#0073ea] dark:bg-sky-500/5 dark:text-sky-300">
+                                                    {formatPoints(row.points)}
+                                                </td>
+                                                <td className="whitespace-nowrap px-3 py-2.5 text-center text-base font-bold tabular-nums text-rose-600 dark:text-rose-300">
+                                                    {row.rank}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </>
                 )}
